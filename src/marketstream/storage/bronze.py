@@ -1,10 +1,10 @@
 """Append-only partitioned Parquet writer and replay reader for the Bronze layer."""
 
-from datetime import datetime, timezone
 import json
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-import uuid
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -47,7 +47,7 @@ class BronzeParquetWriter:
         if not envelopes:
             raise ValueError("Cannot write empty envelope batch to Bronze")
 
-        ts_utc = partition_time_utc or datetime.now(timezone.utc)
+        ts_utc = partition_time_utc or datetime.now(UTC)
         out_dir = self._partition_dir(ts_utc)
         out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -73,7 +73,9 @@ class BronzeParquetWriter:
             rows["raw_payload"].append(json.dumps(payload, separators=(",", ":")))
 
         table = pa.table(rows, schema=BRONZE_SCHEMA)
-        file_path = out_dir / f"events_{ts_utc.strftime('%Y%m%dT%H%M%S')}_{uuid.uuid4().hex[:8]}.parquet"
+        file_path = (
+            out_dir / f"events_{ts_utc.strftime('%Y%m%dT%H%M%S')}_{uuid.uuid4().hex[:8]}.parquet"
+        )
         pq.write_table(table, file_path, compression="snappy")
         return file_path
 

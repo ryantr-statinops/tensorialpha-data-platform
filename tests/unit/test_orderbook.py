@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 
-from prometheus_client import CollectorRegistry
 import pytest
+from prometheus_client import CollectorRegistry
 
 from marketstream.contracts.events import BinanceDepthDiffContract, DepthSnapshotContract
 from marketstream.observability.metrics import MarketStreamMetrics
@@ -72,9 +72,7 @@ def test_orderbook_chaos_sequence_gap_triggers_desync_and_resync() -> None:
     ok = engine.process_diff(_make_diff(105, 106, bids=[["95002.00", "1.0"]]))
     assert ok is False
     assert engine.status == SyncStatus.DESYNCHRONIZED
-    assert (
-        registry.get_sample_value("orderbook_sequence_gaps_total", {"symbol": "BTCUSDT"}) == 1.0
-    )
+    assert registry.get_sample_value("orderbook_sequence_gaps_total", {"symbol": "BTCUSDT"}) == 1.0
 
     with pytest.raises(RuntimeError, match="DESYNCHRONIZED"):
         engine.to_gold_snapshot()

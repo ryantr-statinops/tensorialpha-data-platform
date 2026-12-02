@@ -2,8 +2,8 @@
 
 import json
 
-from prometheus_client import CollectorRegistry
 import pytest
+from prometheus_client import CollectorRegistry
 
 from marketstream.config import TopicsConfig
 from marketstream.observability.metrics import MarketStreamMetrics
@@ -13,8 +13,12 @@ from marketstream.transport.producer import RedpandaProducer, resolve_topic_for_
 
 def test_resolve_topic_for_envelope() -> None:
     topics = TopicsConfig()
-    assert resolve_topic_for_envelope({"payload": {"e": "trade"}}, topics) == "market.btcusdt.trades"
-    assert resolve_topic_for_envelope({"payload": {"e": "kline"}}, topics) == "market.btcusdt.klines"
+    assert (
+        resolve_topic_for_envelope({"payload": {"e": "trade"}}, topics) == "market.btcusdt.trades"
+    )
+    assert (
+        resolve_topic_for_envelope({"payload": {"e": "kline"}}, topics) == "market.btcusdt.klines"
+    )
     assert (
         resolve_topic_for_envelope({"payload": {"e": "depthUpdate"}}, topics)
         == "market.btcusdt.depth-diffs"

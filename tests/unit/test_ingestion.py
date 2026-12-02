@@ -3,8 +3,8 @@
 import json
 import random
 
-from prometheus_client import CollectorRegistry
 import pytest
+from prometheus_client import CollectorRegistry
 
 from marketstream.ingestion.backoff import ConnectionState, compute_backoff_delay
 from marketstream.ingestion.ws_client import BinanceWebSocketClient
@@ -13,9 +13,15 @@ from marketstream.observability.metrics import MarketStreamMetrics
 
 def test_compute_backoff_delay_exponential_and_capped() -> None:
     rng = random.Random(42)
-    d0 = compute_backoff_delay(0, base_seconds=1.0, max_seconds=10.0, jitter_max_seconds=0.5, rng=rng)
-    d1 = compute_backoff_delay(1, base_seconds=1.0, max_seconds=10.0, jitter_max_seconds=0.5, rng=rng)
-    d5 = compute_backoff_delay(5, base_seconds=1.0, max_seconds=10.0, jitter_max_seconds=0.5, rng=rng)
+    d0 = compute_backoff_delay(
+        0, base_seconds=1.0, max_seconds=10.0, jitter_max_seconds=0.5, rng=rng
+    )
+    d1 = compute_backoff_delay(
+        1, base_seconds=1.0, max_seconds=10.0, jitter_max_seconds=0.5, rng=rng
+    )
+    d5 = compute_backoff_delay(
+        5, base_seconds=1.0, max_seconds=10.0, jitter_max_seconds=0.5, rng=rng
+    )
 
     assert 1.0 <= d0 <= 1.5
     assert 2.0 <= d1 <= 2.5
@@ -53,7 +59,14 @@ async def test_ws_client_chaos_disconnect_reconnects_and_recovers() -> None:
     sample_trade = json.dumps(
         {
             "stream": "btcusdt@trade",
-            "data": {"e": "trade", "E": 1700000000000, "s": "BTCUSDT", "t": 1, "p": "95000.1", "q": "0.1"},
+            "data": {
+                "e": "trade",
+                "E": 1700000000000,
+                "s": "BTCUSDT",
+                "t": 1,
+                "p": "95000.1",
+                "q": "0.1",
+            },
         }
     )
 
@@ -64,6 +77,7 @@ async def test_ws_client_chaos_disconnect_reconnects_and_recovers() -> None:
         attempts += 1
         if attempts == 1:
             return _FakeWebSocket([], fail_after=True)
+
         # Second connection succeeds, delivers one message, then stops client
         async def _stop_soon():
             return None
