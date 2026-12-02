@@ -1,0 +1,55 @@
+{
+  "title": "MarketStream Pipeline Observability",
+  "uid": "marketstream-observability",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Events Ingested (Total)",
+      "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "sum(events_ingested_total)"}]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Events Dropped (DLQ)",
+      "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "sum(events_dropped_total)"}]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "WebSocket Reconnects",
+      "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "sum(websocket_reconnects_total)"}]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Order Book Sequence Gaps",
+      "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+      "targets": [{"expr": "sum(orderbook_sequence_gaps_total)"}]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Data Freshness (seconds)",
+      "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+      "targets": [{"expr": "data_freshness_seconds"}]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Processing Latency P95 (ms)",
+      "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(event_processing_latency_ms_bucket[1m])) by (le))"
+        }
+      ]
+    }
+  ]
+}

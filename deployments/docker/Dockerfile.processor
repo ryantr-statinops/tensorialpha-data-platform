@@ -10,4 +10,4 @@ COPY configs ./configs
 
 RUN uv sync --no-dev
 
-CMD ["uv", "run", "python", "-c", "import marketstream; print('processor service skeleton ready')"]
+CMD ["uv", "run", "python", "-m", "marketstream.processing.main"]

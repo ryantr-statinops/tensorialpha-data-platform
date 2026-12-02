@@ -12,4 +12,4 @@ RUN uv sync --no-dev
 
 EXPOSE 8501
 
-CMD ["uv", "run", "python", "-c", "import marketstream; print('dashboard service skeleton ready')"]
+CMD ["uv", "run", "streamlit", "run", "src/marketstream/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
