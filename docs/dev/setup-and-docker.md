@@ -1,0 +1,67 @@
+# Setup & Docker Guide
+
+## 1. Yêu cầu hệ thống
+- **Python:** `>= 3.11`
+- **Package Manager:** [`uv`](https://docs.astral.sh/uv/) (khuyên dùng) hoặc `pip`
+- **Container Runtime:** Docker & Docker Compose v2 (`docker compose`)
+- **Tài nguyên khuyến nghị:** RAM trống tối thiểu 3 GB cho toàn bộ stack.
+
+---
+
+## 2. Cài đặt môi trường phát triển cục bộ (`uv`)
+
+```bash
+# Cài đặt dependencies (bao gồm dev tools: pytest, ruff, black)
+uv sync --extra dev
+
+# Kích hoạt virtualenv
+source .venv/bin/activate
+
+# Chạy kiểm tra nhanh
+uv run pytest
+uv run ruff check .
+uv run black --check .
+```
+
+Hoặc dùng `Makefile`:
+```bash
+make setup
+make lint
+make test
+```
+
+---
+
+## 3. Cấu hình môi trường
+
+Sao chép file cấu hình mẫu trước khi chạy:
+```bash
+cp configs/settings.example.yaml configs/settings.yaml
+```
+
+---
+
+## 4. Khởi chạy toàn bộ stack bằng Docker Compose
+
+```bash
+# Build và chạy nền toàn bộ services (Redpanda, TimescaleDB, Prometheus, Grafana, Ingestion, Processor, Dashboard)
+docker compose up -d --build
+
+# Xem logs
+docker compose logs -f ingestion processor
+
+# Kiểm tra tiêu thụ tài nguyên (mục tiêu < 3 GB RAM)
+docker stats
+
+# Dừng hệ thống
+docker compose down
+```
+
+### Cổng dịch vụ mặc định
+| Service | Port | Mục đích |
+|---|---|---|
+| Redpanda (Kafka API) | `9092` (internal) / `19092` (host) | Message broker |
+| TimescaleDB (PostgreSQL) | `5432` | Silver & Gold storage |
+| Prometheus | `9090` | Scrape `/metrics` |
+| Grafana | `3000` | Observability dashboards |
+| Streamlit | `8501` | Market & Order Book L2 UI |
