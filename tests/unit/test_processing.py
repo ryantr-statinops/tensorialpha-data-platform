@@ -1,6 +1,6 @@
 """Unit tests for stream normalization, deduplication, and routing."""
 
-from datetime import timezone
+from datetime import UTC
 from decimal import Decimal
 
 from prometheus_client import CollectorRegistry
@@ -31,7 +31,7 @@ def test_normalize_trade_calculates_decimal_quote_quantity_and_utc() -> None:
     )
     norm = normalize_trade(contract)
     assert norm.quote_quantity == Decimal("23750.1250")
-    assert norm.trade_time_utc.tzinfo == timezone.utc
+    assert norm.trade_time_utc.tzinfo == UTC
 
 
 def test_deduplicator_and_router_drop_duplicate_trades() -> None:

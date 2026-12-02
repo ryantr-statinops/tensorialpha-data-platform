@@ -1,7 +1,7 @@
 """Connection lifecycle states and exponential backoff with random jitter."""
 
-from enum import StrEnum
 import random
+from enum import StrEnum
 
 
 class ConnectionState(StrEnum):

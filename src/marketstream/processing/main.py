@@ -1,9 +1,9 @@
 """Entrypoint for the MarketStream Stateful Processing Service."""
 
 import asyncio
-from datetime import datetime, timezone
-from pathlib import Path
 import signal
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from marketstream.config import load_settings
@@ -46,7 +46,7 @@ async def run_processor(config_path: Path | None = None) -> None:
     await resync_orderbook()
 
     async def on_valid_event(envelope: dict[str, Any], contract: MarketContract) -> None:
-        ingested_at = datetime.now(timezone.utc)
+        ingested_at = datetime.now(UTC)
         bronze.write_event(envelope)
 
         result = router.route(contract, ingested_at_utc=ingested_at)

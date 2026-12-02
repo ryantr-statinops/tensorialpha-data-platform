@@ -1,8 +1,8 @@
 """Entrypoint for the MarketStream Ingestion Service."""
 
 import asyncio
-from pathlib import Path
 import signal
+from pathlib import Path
 
 from marketstream.config import load_settings
 from marketstream.ingestion.ws_client import BinanceWebSocketClient

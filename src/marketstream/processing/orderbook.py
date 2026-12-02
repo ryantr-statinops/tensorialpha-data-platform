@@ -1,11 +1,11 @@
 """In-memory L2 Order Book state machine with Binance sequence verification and resync."""
 
+import uuid
 from collections import deque
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-import uuid
 
 from marketstream.contracts.events import BinanceDepthDiffContract, DepthSnapshotContract
 from marketstream.observability.logging import get_logger
@@ -186,7 +186,7 @@ class OrderBookL2Engine:
             snapshot_id=str(uuid.uuid4()),
             symbol=self.symbol,
             last_update_id=self.last_update_id,
-            snapshot_time_utc=snapshot_time_utc or datetime.now(timezone.utc),
+            snapshot_time_utc=snapshot_time_utc or datetime.now(UTC),
             best_bid_price=best_bid_price,
             best_bid_qty=best_bid_qty,
             best_ask_price=best_ask_price,

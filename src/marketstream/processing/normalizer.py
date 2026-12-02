@@ -2,7 +2,7 @@
 
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -48,7 +48,7 @@ class NormalizedCandle:
 
 def ms_to_utc(epoch_ms: int) -> datetime:
     """Convert epoch milliseconds to a timezone-aware UTC datetime."""
-    return datetime.fromtimestamp(epoch_ms / 1000.0, tz=timezone.utc)
+    return datetime.fromtimestamp(epoch_ms / 1000.0, tz=UTC)
 
 
 def normalize_trade(
@@ -65,7 +65,7 @@ def normalize_trade(
         is_buyer_maker=contract.is_buyer_maker,
         trade_time_ms=contract.trade_time,
         trade_time_utc=ms_to_utc(contract.trade_time),
-        ingested_at_utc=ingested_at_utc or datetime.now(timezone.utc),
+        ingested_at_utc=ingested_at_utc or datetime.now(UTC),
     )
 
 
@@ -125,7 +125,7 @@ class StreamRouter:
         ingested_at_utc: datetime | None = None,
     ) -> NormalizedTrade | NormalizedCandle | bool | None:
         """Process a validated contract. Returns None if duplicate trade."""
-        now_utc = ingested_at_utc or datetime.now(timezone.utc)
+        now_utc = ingested_at_utc or datetime.now(UTC)
         if self.metrics is not None:
             latency_ms = max(0.0, (now_utc.timestamp() * 1000.0) - contract.event_time)
             self.metrics.event_processing_latency_ms.labels("processor", contract.symbol).observe(

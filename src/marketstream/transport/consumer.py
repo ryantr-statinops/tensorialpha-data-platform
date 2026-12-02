@@ -1,8 +1,8 @@
 """Async Redpanda consumer with validation gate and DLQ handling."""
 
-from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
 import json
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from aiokafka import AIOKafkaConsumer
@@ -58,7 +58,7 @@ class RedpandaConsumer:
             text = raw_value.decode("utf-8") if isinstance(raw_value, bytes) else raw_value
             envelope: dict[str, Any] = json.loads(text)
             payload = envelope.get("payload", envelope)
-            ingest_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+            ingest_ms = int(datetime.now(UTC).timestamp() * 1000)
             contract = validate_market_event(payload, ingest_time_ms=ingest_ms)
         except Exception as exc:
             reason = type(exc).__name__

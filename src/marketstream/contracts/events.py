@@ -1,6 +1,6 @@
 """Pydantic v2 data contracts and quality validators for Binance Spot market data."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -19,7 +19,7 @@ def _validate_btc_price(value: Decimal) -> Decimal:
 
 def validate_event_timestamp(event_time_ms: int, ingest_time_ms: int | None = None) -> None:
     """Ensure event timestamp is not more than 5 seconds ahead of ingest time."""
-    now_ms = ingest_time_ms or int(datetime.now(timezone.utc).timestamp() * 1000)
+    now_ms = ingest_time_ms or int(datetime.now(UTC).timestamp() * 1000)
     if event_time_ms > now_ms + MAX_CLOCK_DRIFT_MS:
         raise ValueError(
             f"event_time {event_time_ms} exceeds ingest_time {now_ms} + {MAX_CLOCK_DRIFT_MS}ms"

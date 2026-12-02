@@ -1,6 +1,6 @@
 """Integration tests verifying Bronze replay and Silver/Gold idempotency."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -39,7 +39,7 @@ class _InMemoryIdempotentConn:
 @pytest.mark.asyncio
 async def test_double_replay_bronze_is_strictly_idempotent(tmp_path: Path) -> None:
     bronze = BronzeParquetWriter(tmp_path)
-    ts = datetime(2026, 12, 2, 11, 0, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 12, 2, 11, 0, 0, tzinfo=UTC)
 
     bronze.write_events(
         [

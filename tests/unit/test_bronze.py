@@ -1,6 +1,6 @@
 """Unit tests for Bronze Parquet partitioned writer and replay reader."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from marketstream.storage.bronze import BronzeParquetReader, BronzeParquetWriter
@@ -8,7 +8,7 @@ from marketstream.storage.bronze import BronzeParquetReader, BronzeParquetWriter
 
 def test_bronze_parquet_partition_append_and_replay(tmp_path: Path) -> None:
     writer = BronzeParquetWriter(tmp_path)
-    ts = datetime(2026, 12, 2, 10, 30, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 12, 2, 10, 30, 0, tzinfo=UTC)
 
     env1 = {
         "event_id": "e1",

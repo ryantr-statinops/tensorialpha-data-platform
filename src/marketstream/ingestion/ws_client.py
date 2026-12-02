@@ -1,11 +1,11 @@
 """Resilient async Binance WebSocket client with heartbeat and reconnect."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
 import json
-from typing import Any
 import uuid
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from typing import Any
 
 import websockets
 
@@ -133,7 +133,7 @@ class BinanceWebSocketClient:
         payload = json.loads(raw_msg)
         data = payload.get("data", payload)
         stream = payload.get("stream", "")
-        ingested_at = datetime.now(timezone.utc)
+        ingested_at = datetime.now(UTC)
 
         envelope = {
             "event_id": str(uuid.uuid4()),
