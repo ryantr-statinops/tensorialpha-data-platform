@@ -1,0 +1,103 @@
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.1.4
+    container_name: marketstream-redpanda
+    command:
+      - redpanda
+      - start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --smp 1
+      - --memory 512M
+      - --overprovisioned
+      - --node-id 0
+      - --check=false
+    ports:
+      - "19092:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: marketstream-timescaledb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-marketstream}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-marketstream}
+      POSTGRES_DB: ${POSTGRES_DB:-marketstream}
+    ports:
+      - "5432:5432"
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-marketstream}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: marketstream-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./configs/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: marketstream-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_ADMIN_PASSWORD:-admin}
+    depends_on:
+      - prometheus
+      - timescaledb
+
+  ingestion:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.ingestion
+    container_name: marketstream-ingestion
+    environment:
+      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8000
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  processor:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.processor
+    container_name: marketstream-processor
+    environment:
+      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
+      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8001
+    volumes:
+      - ./data/bronze:/app/data/bronze
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.dashboard
+    container_name: marketstream-dashboard
+    ports:
+      - "8501:8501"
+    environment:
+      MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+
+volumes:
+  timescaledb_data:

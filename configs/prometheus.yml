@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "marketstream-ingestion"
+    static_configs:
+      - targets: ["ingestion:8000"]
+
+  - job_name: "marketstream-processor"
+    static_configs:
+      - targets: ["processor:8001"]
