@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+
+# Env & local configs
+.env
+.env.*
+!.env.example
+configs/settings.yaml
+
+# Data & artifacts
+data/
+*.parquet
+*.duckdb
+*.db
+logs/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
