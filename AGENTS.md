@@ -3,7 +3,7 @@
 ## Project Overview
 **MarketStream** is a local-first, event-driven real-time Crypto Market Data Engineering Platform for `BTCUSDT` (Binance Spot). It ingests WebSocket streams (`trade`, `kline_1m`, `depth@100ms`) and REST snapshots, buffers events through **Redpanda** (Kafka-compatible), validates contracts with **Pydantic v2**, reconstructs an **L2 Order Book** state machine, stores data in a **Medallion** layout (**Local Parquet** Bronze → **TimescaleDB** Silver/Gold), and monitors health via **Prometheus + Grafana + Streamlit**.
 
-> Current status: **Phase 0 — Architecture & Skeleton Setup**. Documentation, `.agents/`, packaging, configs, Docker Compose, and package skeleton exist. Sprint 1–5 implementations are planned in `docs/plan/roadmap.md`.
+> Current status: **MVP Implemented (Sprints 1–5)**. Documentation, `.agents/`, packaging, configs, Docker Compose, ingestion, Redpanda transport, Pydantic v2 contracts, L2 Order Book engine, Medallion storage, Grafana/Prometheus, Streamlit UI, and unit/integration tests are in place. Sprint 6 (Post-MVP Distribution API/SDK) is planned in `docs/plan/roadmap.md`.
 
 ## Tech Stack & Environment
 - **Language & Runtime:** Python `>=3.11` (declared in `pyproject.toml`)

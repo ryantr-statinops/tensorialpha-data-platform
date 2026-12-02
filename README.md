@@ -1,0 +1,64 @@
+# MarketStream — Realtime Crypto Market Data Engineering Platform
+
+**MarketStream** is a local-first, event-driven real-time Market Data Engineering platform for **`BTCUSDT` (Binance Spot)**. It demonstrates end-to-end streaming ingestion, durable Kafka-compatible buffering, Pydantic v2 data contracts, stateful L2 Order Book reconstruction, Medallion storage, and production-style observability.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    WS["Binance Spot WS & REST\n(BTCUSDT)"] --> ING["Ingestion Service\n(asyncio + Backoff/Jitter)"]
+    ING -->|aiokafka| RP["Redpanda Broker\n(3 Canonical Topics)"]
+    RP --> PROC["Processing Engine\n(Pydantic v2 + L2 Order Book)"]
+    PROC -->|Append-Only| BRONZE[("Bronze\nLocal Parquet")]
+    PROC -->|Idempotent Upsert| TSDB[("Silver & Gold\nTimescaleDB")]
+    ING -.->|/metrics| PROM["Prometheus"]
+    PROC -.->|/metrics| PROM
+    PROM --> GRAF["Grafana"]
+    TSDB --> UI["Streamlit UI"]
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| **Ingestion** | Python 3.11+, `asyncio`, `websockets`, `aiohttp` |
+| **Message Broker** | Redpanda (Kafka API) + `aiokafka` (`market.btcusdt.{trades,klines,depth-diffs}`) |
+| **Data Contracts** | Pydantic v2 (`Decimal` financial precision, clock-drift & range checks) |
+| **Stateful Processing** | In-memory L2 Order Book (Top 1000 Bids/Asks, sequence gap auto-resync) |
+| **Medallion Storage** | **Bronze:** Hourly partitioned Snappy `.parquet` · **Silver/Gold:** TimescaleDB Hypertables |
+| **Observability & UI** | `structlog` JSON, Prometheus, Grafana (provisioned), Streamlit |
+
+---
+
+## Quick Start
+
+### 1. Local Development (`uv`)
+```bash
+uv sync --extra dev
+uv run ruff check .
+uv run black --check .
+uv run pytest -v
+```
+
+### 2. Full Docker Compose Stack
+```bash
+docker compose up -d --build
+```
+
+- **Grafana:** `http://localhost:3000` (`admin` / `admin`)
+- **Prometheus:** `http://localhost:9090`
+- **Streamlit UI:** `http://localhost:8501`
+
+---
+
+## Documentation
+
+- [Documentation Hub](docs/README.md)
+- [System Architecture](docs/specs/03-system-architecture.md)
+- [Data Model & Contracts](docs/specs/04-data-model-and-contracts.md)
+- [Chaos & Debugging Runbook](docs/dev/chaos-and-debugging.md)
+- [Roadmap & ADRs](docs/plan/README.md)
