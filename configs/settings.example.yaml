@@ -1,0 +1,31 @@
+app:
+  name: marketstream
+  symbol: BTCUSDT
+  environment: local
+
+binance:
+  ws_url: wss://stream.binance.com:9443/ws
+  rest_url: https://api.binance.com/api/v3
+  streams:
+    - btcusdt@trade
+    - btcusdt@kline_1m
+    - btcusdt@depth@100ms
+  depth_snapshot_limit: 1000
+  heartbeat_interval_sec: 30
+  reconnect_base_sec: 1.0
+  reconnect_max_sec: 60.0
+
+redpanda:
+  bootstrap_servers: localhost:19092
+  topics:
+    trades: market.btcusdt.trades
+    klines: market.btcusdt.klines
+    depth_diffs: market.btcusdt.depth-diffs
+
+storage:
+  bronze_dir: data/bronze
+  timescaledb_dsn: postgresql://marketstream:marketstream@localhost:5432/marketstream
+
+observability:
+  metrics_port: 8000
+  log_level: INFO
