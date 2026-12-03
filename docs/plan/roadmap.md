@@ -27,7 +27,7 @@ flowchart TD
     S2 --> S3["Sprint 3: Stateful Engine & Order Book L2\n(Top 1000 Bids/Asks, Sequence Check, Resync)"]
     S3 --> S4["Sprint 4: Medallion Storage Layer\n(Local Parquet Bronze, TimescaleDB Silver/Gold)"]
     S4 --> S5["Sprint 5: Observability & UI Showcase\n(Grafana, Streamlit, README Showcase)"]
-    S5 -.-> S6["Sprint 6 (Post-MVP): Data Distribution\n(FastAPI Query/WS API & Python SDK)"]
+    S5 -.-> S6["Sprint 6 (Post-MVP): Thin-Server Distribution & Batch Jobs\n(WS Delta, Parquet Range API, Flowforge-ready Jobs)"]
 ```
 
 ---
@@ -41,4 +41,4 @@ flowchart TD
 | **Sprint 3** | Stateful Stream Processing & Thuật toán Order Book L2 | [sprint-03-orderbook-l2.md](sprints/sprint-03-orderbook-l2.md) |
 | **Sprint 4** | Lưu trữ Medallion (Local Parquet Bronze + TimescaleDB Silver/Gold) | [sprint-04-medallion-storage.md](sprints/sprint-04-medallion-storage.md) |
 | **Sprint 5** | Prometheus + Grafana, Streamlit UI & Portfolio Polish | [sprint-05-observability-ui.md](sprints/sprint-05-observability-ui.md) |
-| **Sprint 6 (Post-MVP)** | Data Distribution: FastAPI REST/WebSocket API & Python SDK cho Quant Research / Backtest | *(Quy hoạch sau MVP)* |
+| **Sprint 6 (Post-MVP)** | Thin-Server Distribution (WS Delta + Parquet Range) & Batch Jobs sẵn sàng cho Flowforge | [sprint-06-distribution.md](sprints/sprint-06-distribution.md) |
