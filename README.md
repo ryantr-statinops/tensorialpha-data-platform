@@ -1,6 +1,6 @@
-# MarketStream — Realtime Crypto Market Data Engineering Platform
+# tensorialpha-data-platform (MarketStream)
 
-**MarketStream** is a local-first, event-driven real-time Market Data Engineering platform for **`BTCUSDT` (Binance Spot)**. It demonstrates end-to-end streaming ingestion, durable Kafka-compatible buffering, Pydantic v2 data contracts, stateful L2 Order Book reconstruction, Medallion storage, and production-style observability.
+**`tensorialpha-data-platform`** (core engine: **MarketStream**) is the real-time Market Data Engineering & Distribution platform of the **[TensoriAlpha](https://github.com/ryantr-statinops/tensorialpha-docs)** ecosystem for **`BTCUSDT` (Binance Spot)**. It demonstrates end-to-end streaming ingestion, durable Kafka-compatible buffering, Pydantic v2 data contracts, stateful L2 Order Book reconstruction, Medallion storage, and production-style observability.
 
 ---
 
