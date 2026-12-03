@@ -40,11 +40,17 @@ class BinanceRestClient:
         symbol: str = "BTCUSDT",
         interval: str = "1m",
         limit: int = 100,
+        start_time_ms: int | None = None,
+        end_time_ms: int | None = None,
         session: aiohttp.ClientSession | None = None,
     ) -> list[list[Any]]:
         """Fetch historical klines from GET /api/v3/klines."""
         url = f"{self.base_url}/klines"
-        params = {"symbol": symbol.upper(), "interval": interval, "limit": limit}
+        params: dict[str, Any] = {"symbol": symbol.upper(), "interval": interval, "limit": limit}
+        if start_time_ms is not None:
+            params["startTime"] = start_time_ms
+        if end_time_ms is not None:
+            params["endTime"] = end_time_ms
         if session is not None:
             async with session.get(url, params=params, timeout=self.timeout) as resp:
                 resp.raise_for_status()
