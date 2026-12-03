@@ -170,3 +170,40 @@ sequenceDiagram
   4. `data_freshness_seconds` (Gauge)
   5. `orderbook_sequence_gaps_total` (Counter)
   6. `websocket_reconnects_total` (Counter)
+
+---
+
+## 5. Ranh giới Thin-Server Distribution & Batch Orchestration (Sprint 6+)
+
+Để server không phải gánh phần tính toán/hiển thị mà client tự xử lý được (ADR-0006), hệ thống tách rõ 3 vùng trách nhiệm:
+
+```mermaid
+flowchart LR
+    subgraph "Server Streaming Core"
+        RP[("Redpanda")] --> PROC["Processor\n(L2 & Quality Gate)"]
+        PROC --> BRONZE[("Bronze Parquet")]
+        PROC --> TSDB[("TimescaleDB")]
+    end
+
+    subgraph "Thin Distribution Gateway"
+        DIST["FastAPI Gateway\n(WS Delta + Parquet Range)"]
+    end
+
+    subgraph "Smart Client Edge"
+        CLIENT["Browser / Quant SDK\n(L2 View, Indicators, DuckDB/Polars)"]
+    end
+
+    subgraph "Batch & Quant Orchestration"
+        JOBS["marketstream.jobs\n(Compact, Backfill)\nReady for Flowforge"]
+    end
+
+    RP --> DIST
+    BRONZE --> DIST
+    DIST -->|WS Delta + Parquet| CLIENT
+    BRONZE <--> JOBS
+    TSDB <--> JOBS
+```
+
+1. **Server Streaming Core:** Chỉ làm nhiệm vụ bắt buộc phải tập trung (Ingest, Pydantic v2 validation, L2 sequence integrity, lưu trữ Bronze/Silver/Gold).
+2. **Thin Distribution Gateway (`distribution/`):** Phát WebSocket delta (`trades`, `depth-diffs`) từ Redpanda và cấp file Bronze Parquet (HTTP Range) để client tự dựng Order Book, tự tính indicator và tự query lịch sử cục bộ.
+3. **Batch & Orchestration Layer (`jobs/`):** Đóng gói các tác vụ định kỳ (`compact`, `backfill`) dưới dạng hàm Python thuần idempotent để có thể chạy độc lập hoặc điều phối qua **Flowforge**.
