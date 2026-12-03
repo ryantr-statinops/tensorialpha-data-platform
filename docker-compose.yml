@@ -102,5 +102,21 @@ services:
       timescaledb:
         condition: service_healthy
 
+  distribution:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.distribution
+    container_name: marketstream-distribution
+    ports:
+      - "8080:8080"
+    environment:
+      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      MARKETSTREAM_DISTRIBUTION_PORT: 8080
+    volumes:
+      - ./data/bronze:/app/data/bronze:ro
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
 volumes:
   timescaledb_data:
