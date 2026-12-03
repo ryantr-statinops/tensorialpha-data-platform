@@ -9,6 +9,7 @@ Bộ hồ sơ ghi lại các **Quyết định Kiến trúc (ADR)** cùng bối 
 | [ADR-0003](0003-btcusdt-mvp-scope.md) | Giới hạn phạm vi MVP vào 1 cặp **`BTCUSDT` Spot** | Đã chốt |
 | [ADR-0004](0004-bronze-local-parquet.md) | Lưu trữ tầng Bronze bằng **Local Parquet** append-only thay vì MinIO/S3 | Đã chốt |
 | [ADR-0005](0005-local-docker-compose.md) | Triển khai 100% **Docker Compose cục bộ** (kèm Prometheus + Grafana + Streamlit) | Đã chốt |
+| [ADR-0006](0006-thin-server-smart-client.md) | Kiến trúc **Thin-Server / Smart-Client Distribution** & tách biệt Batch Orchestration | Đã chốt |
 
 ## Nhật ký cập nhật quyết định (Changelog)
 
@@ -17,3 +18,4 @@ Bộ hồ sơ ghi lại các **Quyết định Kiến trúc (ADR)** cùng bối 
 | 2026-11-17 | Khởi tạo tài liệu dự án, chuyển hướng sang CV showcase | Chủ dự án | Đã chốt |
 | 2026-11-22 | Chốt phạm vi MVP 1 cặp `BTCUSDT` & tài liệu Mermaid | Chủ dự án & AI Agent | Đã chốt |
 | 2026-12-02 | Chốt stack chi tiết: Redpanda (`aiokafka`), Local Parquet Bronze, TimescaleDB Silver/Gold, Prometheus + Grafana + Streamlit, Post-MVP Distribution API | Chủ dự án & AI Agent | Đã chốt |
+| 2026-12-04 | Chốt kiến trúc Thin-Server / Smart-Client cho Distribution (Sprint 6) và tách tầng Batch Jobs sẵn sàng tích hợp Flowforge | Chủ dự án & AI Agent | Đã chốt |
