@@ -24,7 +24,7 @@
 - **Start Docker Stack:** `docker compose up -d --build`
 
 ## Coding Style & Mandatory DE Rules
-- **Layout:** `src`-layout under `src/marketstream/` (`contracts/`, `ingestion/`, `transport/`, `processing/`, `storage/`, `observability/`, `dashboard/`).
+- **Layout:** `src`-layout under `src/marketstream/` (`contracts/`, `ingestion/`, `transport/`, `processing/`, `storage/`, `observability/`, `dashboard/`, `distribution/`, `jobs/`).
 - **Financial Precision:** NEVER use `float` for prices, quantities, spreads, or volumes. Always use `decimal.Decimal` in Python and `NUMERIC(18, 8)` / `NUMERIC(24, 8)` in TimescaleDB.
 - **Timestamps:** Always store/process timestamps in UTC (`datetime` timezone-aware or epoch ms).
 - **Idempotency:** Silver/Gold writes must be idempotent (`ON CONFLICT DO NOTHING` / `DO UPDATE`). Bronze Parquet is strictly append-only.
