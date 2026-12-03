@@ -31,6 +31,7 @@ flowchart LR
 | **Stateful Processing** | In-memory L2 Order Book (Top 1000 Bids/Asks, sequence gap auto-resync) |
 | **Medallion Storage** | **Bronze:** Hourly partitioned Snappy `.parquet` · **Silver/Gold:** TimescaleDB Hypertables |
 | **Observability & UI** | `structlog` JSON, Prometheus, Grafana (provisioned), Streamlit |
+| **Thin Distribution & Jobs** | FastAPI WS Delta (`/ws/stream`), Parquet Range API (`/parquet/files`), `jobs/` (`compact`, `backfill`) |
 
 ---
 
@@ -52,6 +53,7 @@ docker compose up -d --build
 - **Grafana:** `http://localhost:3000` (`admin` / `admin`)
 - **Prometheus:** `http://localhost:9090`
 - **Streamlit UI:** `http://localhost:8501`
+- **Distribution Gateway:** `http://localhost:8080/health` · `ws://localhost:8080/ws/stream` · `http://localhost:8080/parquet/files`
 
 ---
 
