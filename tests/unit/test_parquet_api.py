@@ -57,3 +57,12 @@ def test_parquet_api_blocks_path_traversal_and_missing_files(tmp_path: Path) -> 
     client = TestClient(create_app(bronze_dir=tmp_path))
     assert client.get("/parquet/files/../../etc/passwd").status_code in (400, 404)
     assert client.get("/parquet/files/nonexistent.parquet").status_code == 404
+
+
+@pytest.mark.unit
+def test_parquet_api_rejects_non_parquet_suffix(tmp_path: Path) -> None:
+    (tmp_path / "notes.txt").write_text("not parquet", encoding="utf-8")
+    client = TestClient(create_app(bronze_dir=tmp_path))
+    resp = client.get("/parquet/files/notes.txt")
+    assert resp.status_code == 400
+    assert resp.json()["detail"] == "Only .parquet files are served"
