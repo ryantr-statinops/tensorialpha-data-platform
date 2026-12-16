@@ -48,6 +48,40 @@ async def test_delta_broadcaster_filters_by_stream_and_cleans_dead_clients() -> 
 
 
 @pytest.mark.unit
+def test_extract_delta_message_maps_kline_topic_and_unknown_suffix() -> None:
+    kline = extract_delta_message(
+        "market.btcusdt.klines",
+        {"symbol": "BTCUSDT", "event_id": "k-1", "payload": {"e": "kline"}},
+    )
+    assert kline["stream"] == "klines"
+
+    unknown = extract_delta_message(
+        "market.btcusdt.custom",
+        {"event_id": "c-1", "payload": {}},
+    )
+    assert unknown == {
+        "stream": "custom",
+        "symbol": "BTCUSDT",
+        "event_id": "c-1",
+        "payload": {},
+    }
+
+
+@pytest.mark.unit
+async def test_delta_broadcaster_all_stream_receives_every_message() -> None:
+    broadcaster = DeltaBroadcaster()
+    ws_all = AsyncMock()
+    ws_trades = AsyncMock()
+    await broadcaster.connect(ws_all, {"all"})
+    await broadcaster.connect(ws_trades, {"trades"})
+
+    delivered = await broadcaster.broadcast({"stream": "depth-diffs", "payload": {"u": 2}})
+    assert delivered == 1
+    ws_all.send_text.assert_awaited_once()
+    ws_trades.send_text.assert_not_awaited()
+
+
+@pytest.mark.unit
 def test_ws_stream_endpoint_accepts_connection() -> None:
     broadcaster = DeltaBroadcaster()
     app = FastAPI()
