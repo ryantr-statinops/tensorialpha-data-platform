@@ -34,11 +34,11 @@ flowchart TD
 
 ## 3. Tổng hợp các Sprint
 
-| Sprint | Chủ đề | Tài liệu chi tiết |
-|---|---|---|
-| **Sprint 1** | Môi trường Docker, Logging & WebSocket Ingestion Resilience | [sprint-01-ingestion.md](sprints/sprint-01-ingestion.md) |
-| **Sprint 2** | Redpanda Message Broker (`aiokafka`) & Pydantic v2 Data Contracts | [sprint-02-redpanda-contracts.md](sprints/sprint-02-redpanda-contracts.md) |
-| **Sprint 3** | Stateful Stream Processing & Thuật toán Order Book L2 | [sprint-03-orderbook-l2.md](sprints/sprint-03-orderbook-l2.md) |
-| **Sprint 4** | Lưu trữ Medallion (Local Parquet Bronze + TimescaleDB Silver/Gold) | [sprint-04-medallion-storage.md](sprints/sprint-04-medallion-storage.md) |
-| **Sprint 5** | Prometheus + Grafana, Streamlit UI & Portfolio Polish | [sprint-05-observability-ui.md](sprints/sprint-05-observability-ui.md) |
-| **Sprint 6 (Post-MVP)** | Thin-Server Distribution (WS Delta + Parquet Range) & Batch Jobs sẵn sàng cho Flowforge | [sprint-06-distribution.md](sprints/sprint-06-distribution.md) |
+| Sprint | Chủ đề | Trạng thái | Tài liệu chi tiết |
+|---|---|---|---|
+| **Sprint 1** | Môi trường Docker, Logging & WebSocket Ingestion Resilience | ✅ Hoàn thành | [sprint-01-ingestion.md](sprints/sprint-01-ingestion.md) |
+| **Sprint 2** | Redpanda Message Broker (`aiokafka`) & Pydantic v2 Data Contracts | ✅ Hoàn thành | [sprint-02-redpanda-contracts.md](sprints/sprint-02-redpanda-contracts.md) |
+| **Sprint 3** | Stateful Stream Processing & Thuật toán Order Book L2 | ✅ Hoàn thành | [sprint-03-orderbook-l2.md](sprints/sprint-03-orderbook-l2.md) |
+| **Sprint 4** | Lưu trữ Medallion (Local Parquet Bronze + TimescaleDB Silver/Gold) | ✅ Hoàn thành | [sprint-04-medallion-storage.md](sprints/sprint-04-medallion-storage.md) |
+| **Sprint 5** | Prometheus + Grafana, Streamlit UI & Portfolio Polish | ✅ Hoàn thành | [sprint-05-observability-ui.md](sprints/sprint-05-observability-ui.md) |
+| **Sprint 6 (Post-MVP)** | Thin-Server Distribution (WS Delta + Parquet Range) & Batch Jobs sẵn sàng cho Flowforge | ✅ Hoàn thành | [sprint-06-distribution.md](sprints/sprint-06-distribution.md) |

@@ -6,4 +6,4 @@ Kế hoạch triển khai **MarketStream** theo lộ trình 5 Sprint MVP (kèm S
 |---|---|---|
 | **Roadmap** | [roadmap.md](roadmap.md) | Phương pháp học 4 bước với AI Agent và tổng quan 5 Sprint MVP + Post-MVP. |
 | **Sprints** | [sprints/README.md](sprints/README.md) | Chi tiết mục tiêu, kiến thức DE cốt lõi và bài tập Chaos Testing từng Sprint. |
-| **ADRs** | [adr/README.md](adr/README.md) | Bộ 5 Architecture Decision Records giải thích lựa chọn công nghệ và đánh đổi. |
+| **ADRs** | [adr/README.md](adr/README.md) | Bộ 6 Architecture Decision Records giải thích lựa chọn công nghệ và đánh đổi. |
