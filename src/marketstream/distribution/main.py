@@ -72,8 +72,10 @@ async def run_distribution(config_path: Path | None = None) -> None:
         broadcaster=broadcaster,
         lifespan=lifespan,
     )
+    host = os.getenv("MARKETSTREAM_DISTRIBUTION_HOST", "0.0.0.0")
     port = int(os.getenv("MARKETSTREAM_DISTRIBUTION_PORT", "8080"))
-    config = uvicorn.Config(app, host="0.0.0.0", port=port, log_level="info")
+    config = uvicorn.Config(app, host=host, port=port, log_level="info")
+    logger.info("distribution_gateway_listening", host=host, port=port)
     server = uvicorn.Server(config)
     await server.serve()
 
