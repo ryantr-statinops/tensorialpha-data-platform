@@ -2,7 +2,7 @@
 
 import asyncio
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +63,8 @@ async def run_distribution(config_path: Path | None = None) -> None:
             yield
         finally:
             task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
             await consumer.stop()
 
     app = create_app(
