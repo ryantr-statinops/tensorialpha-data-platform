@@ -77,6 +77,44 @@ async def _fetch_existing_open_times(
     return [int(row[0]) for row in rows]
 
 
+def _group_contiguous_epochs(epochs: list[int]) -> list[list[int]]:
+    """Split sorted minute epochs into contiguous runs."""
+    runs: list[list[int]] = []
+    for epoch_ms in epochs:
+        if runs and epoch_ms == runs[-1][-1] + ONE_MINUTE_MS:
+            runs[-1].append(epoch_ms)
+        else:
+            runs.append([epoch_ms])
+    return runs
+
+
+async def _backfill_chunk(
+    writer: TimescaleWriter,
+    rest_client: BinanceRestClient,
+    symbol: str,
+    interval: str,
+    chunk: list[int],
+) -> int:
+    raw_klines = await rest_client.fetch_klines(
+        symbol=symbol,
+        interval=interval,
+        limit=len(chunk),
+        start_time_ms=chunk[0],
+        end_time_ms=chunk[-1] + ONE_MINUTE_MS - 1,
+    )
+
+    chunk_set = set(chunk)
+    repaired = 0
+    for raw in raw_klines:
+        open_ms = int(raw[0])
+        if open_ms not in chunk_set:
+            continue
+        candle = rest_kline_to_candle(raw, symbol=symbol, interval=interval, is_closed=True)
+        await writer.upsert_candle(candle)
+        repaired += 1
+    return repaired
+
+
 async def backfill_missing_klines(
     writer: TimescaleWriter,
     rest_client: BinanceRestClient,
@@ -93,21 +131,9 @@ async def backfill_missing_klines(
     if not missing:
         return 0
 
-    missing_set = set(missing)
-    raw_klines = await rest_client.fetch_klines(
-        symbol=symbol,
-        interval=interval,
-        limit=min(1000, len(missing) + 10),
-        start_time_ms=missing[0],
-        end_time_ms=missing[-1] + ONE_MINUTE_MS - 1,
-    )
-
     repaired = 0
-    for raw in raw_klines:
-        open_ms = int(raw[0])
-        if open_ms not in missing_set:
-            continue
-        candle = rest_kline_to_candle(raw, symbol=symbol, interval=interval, is_closed=True)
-        await writer.upsert_candle(candle)
-        repaired += 1
+    for run in _group_contiguous_epochs(missing):
+        for offset in range(0, len(run), 1000):
+            chunk = run[offset : offset + 1000]
+            repaired += await _backfill_chunk(writer, rest_client, symbol, interval, chunk)
     return repaired
