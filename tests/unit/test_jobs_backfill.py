@@ -80,3 +80,87 @@ async def test_backfill_missing_klines_upserts_only_missing_epochs() -> None:
     )
     assert repaired == 1
     writer.upsert_candle.assert_awaited_once()
+
+
+def _raw_kline(open_ms: int) -> list:
+    return [
+        open_ms,
+        "95000.00",
+        "95010.00",
+        "94990.00",
+        "95005.00",
+        "1.5",
+        open_ms + 59_999,
+        "142500.0",
+        10,
+    ]
+
+
+@pytest.mark.unit
+async def test_backfill_splits_sparse_missing_epochs_into_separate_requests() -> None:
+    start_ms = 1_700_000_040_000
+    start_utc = datetime.fromtimestamp(start_ms / 1000, tz=UTC)
+    end_utc = datetime.fromtimestamp((start_ms + 300_000) / 1000, tz=UTC)
+
+    mock_cursor = AsyncMock()
+    mock_cursor.fetchall.return_value = [
+        (start_ms,),
+        (start_ms + 120_000,),
+        (start_ms + 240_000,),
+    ]
+    mock_conn = AsyncMock()
+    mock_conn.execute.return_value = mock_cursor
+    writer = AsyncMock()
+    writer._conn = mock_conn
+
+    rest_client = AsyncMock()
+    rest_client.fetch_klines.side_effect = lambda **kwargs: [_raw_kline(kwargs["start_time_ms"])]
+
+    repaired = await backfill_missing_klines(
+        writer=writer,
+        rest_client=rest_client,
+        symbol="BTCUSDT",
+        start_utc=start_utc,
+        end_utc=end_utc,
+    )
+
+    assert repaired == 2
+    assert rest_client.fetch_klines.await_count == 2
+    assert writer.upsert_candle.await_count == 2
+
+
+@pytest.mark.unit
+async def test_backfill_chunks_gaps_larger_than_exchange_limit() -> None:
+    start_ms = 1_700_000_040_000
+    total_minutes = 1001
+    start_utc = datetime.fromtimestamp(start_ms / 1000, tz=UTC)
+    end_utc = datetime.fromtimestamp(
+        (start_ms + total_minutes * 60_000) / 1000,
+        tz=UTC,
+    )
+
+    mock_cursor = AsyncMock()
+    mock_cursor.fetchall.return_value = []
+    mock_conn = AsyncMock()
+    mock_conn.execute.return_value = mock_cursor
+    writer = AsyncMock()
+    writer._conn = mock_conn
+
+    rest_client = AsyncMock()
+    rest_client.fetch_klines.side_effect = lambda **kwargs: [
+        _raw_kline(kwargs["start_time_ms"] + offset * 60_000) for offset in range(kwargs["limit"])
+    ]
+
+    repaired = await backfill_missing_klines(
+        writer=writer,
+        rest_client=rest_client,
+        symbol="BTCUSDT",
+        start_utc=start_utc,
+        end_utc=end_utc,
+    )
+
+    assert repaired == total_minutes
+    assert rest_client.fetch_klines.await_count == 2
+    limits = [call.kwargs["limit"] for call in rest_client.fetch_klines.await_args_list]
+    assert limits == [1000, 1]
+    assert writer.upsert_candle.await_count == total_minutes
