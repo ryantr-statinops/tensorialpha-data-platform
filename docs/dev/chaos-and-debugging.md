@@ -32,3 +32,27 @@ Tài liệu này mô tả 4 kịch bản **Chaos Engineering** bắt buộc đ�
 - **Cách thực hiện:** Chạy script replay đọc các file `.parquet` trong `data/bronze/` đẩy lại vào TimescaleDB 2 lần liên tiếp.
 - **Kỳ vọng:**
   - `SELECT COUNT(*) - COUNT(DISTINCT (symbol, trade_id, trade_time_utc)) FROM trade_silver;` trả về `0`.
+
+## 5. Ngắt kết nối WebSocket Delta tới Distribution Gateway (Sprint 6)
+- **Mục tiêu:** Kiểm chứng gateway dọn dẹp subscriber chết và phục vụ lại được ngay sau khi client kết nối lại.
+- **Cách thực hiện:** Mở một client WebSocket tới `ws://localhost:8080/ws/stream?streams=trades,depth-diffs`, sau đó đóng client hoặc restart container `distribution` giữa chừng.
+- **Kỳ vọng:**
+  - `GET http://localhost:8080/health` trả về `{"status": "ok"}` và Docker healthcheck chuyển sang `healthy`.
+  - Broadcaster gỡ bỏ websocket lỗi trong lần broadcast kế tiếp, không làm crash tiến trình.
+  - Client mới kết nối lại nhận được delta `trades`/`depth-diffs` bình thường.
+
+## 6. Chạy lại Compaction và Backfill nhiều lần (Sprint 6)
+- **Mục tiêu:** Kiểm chứng tính idempotent của các batch job và khả năng vá gap lớn hơn 1000 nến.
+- **Cách thực hiện:**
+  - Xóa thử vài dòng nến 1m trong `ohlcv_candle_gold`, sau đó chạy:
+    ```bash
+    uv run marketstream-jobs backfill \
+      --symbol BTCUSDT \
+      --start 2026-12-20T00:00:00+00:00 \
+      --end 2026-12-20T02:00:00+00:00
+    ```
+  - Chạy `uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze` hai lần liên tiếp.
+- **Kỳ vọng:**
+  - Lần backfill đầu trả về `repaired > 0`; chạy lại cùng khoảng trả về `repaired == 0`.
+  - Gap > 1000 phút được chia thành nhiều request REST (tối đa 1000 nến/request), không bỏ sót nến.
+  - Hai lần compact tạo cùng một file output, số dòng deduplicate theo `event_id` không đổi.
