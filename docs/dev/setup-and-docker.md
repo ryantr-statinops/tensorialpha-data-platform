@@ -44,7 +44,7 @@ cp configs/settings.example.yaml configs/settings.yaml
 ## 4. Khởi chạy toàn bộ stack bằng Docker Compose
 
 ```bash
-# Build và chạy nền toàn bộ services (Redpanda, TimescaleDB, Prometheus, Grafana, Ingestion, Processor, Dashboard)
+# Build và chạy nền toàn bộ services (Redpanda, TimescaleDB, Prometheus, Grafana, Ingestion, Processor, Dashboard, Distribution)
 docker compose up -d --build
 
 # Xem logs
@@ -65,3 +65,22 @@ docker compose down
 | Prometheus | `9090` | Scrape `/metrics` |
 | Grafana | `3000` | Observability dashboards |
 | Streamlit | `8501` | Market & Order Book L2 UI |
+| Distribution Gateway | `8080` | WS delta stream, Parquet Range API & `/health` |
+
+## 5. Batch Jobs CLI
+
+Sau khi `uv sync --extra dev`, lệnh `marketstream-jobs` hỗ trợ 2 job idempotent:
+
+```bash
+# Gộp Parquet Bronze theo giờ thành 1 file ngày (UTC)
+uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze
+
+# Quét gap nến 1m trong TimescaleDB và vá bằng Binance REST
+uv run marketstream-jobs backfill \
+  --symbol BTCUSDT \
+  --start 2026-12-20T00:00:00+00:00 \
+  --end 2026-12-20T02:00:00+00:00 \
+  --dsn postgresql://marketstream:marketstream@localhost:5432/marketstream
+```
+
+Có thể truyền `--config configs/settings.yaml` để lấy `bronze_dir`, `rest_url`, `symbol` và `dsn` từ file cấu hình thay vì truyền cờ CLI.

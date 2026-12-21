@@ -55,6 +55,30 @@ docker compose up -d --build
 - **Streamlit UI:** `http://localhost:8501`
 - **Distribution Gateway:** `http://localhost:8080/health` · `ws://localhost:8080/ws/stream` · `http://localhost:8080/parquet/files`
 
+### 3. Distribution Gateway & Batch Jobs (local)
+Run the Thin-Server Gateway outside Docker (requires Redpanda and Bronze data):
+```bash
+MARKETSTREAM_DISTRIBUTION_HOST=0.0.0.0 \
+MARKETSTREAM_DISTRIBUTION_PORT=8080 \
+uv run python -m marketstream.distribution.main
+```
+
+Query endpoints:
+```bash
+curl http://localhost:8080/health
+curl http://localhost:8080/parquet/files
+curl -H "Range: bytes=0-3" http://localhost:8080/parquet/files/<relative-path>
+```
+
+Run idempotent jobs via the bundled CLI:
+```bash
+uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze
+uv run marketstream-jobs backfill \
+  --symbol BTCUSDT \
+  --start 2026-12-20T00:00:00+00:00 \
+  --end 2026-12-20T02:00:00+00:00
+```
+
 ---
 
 ## Documentation
