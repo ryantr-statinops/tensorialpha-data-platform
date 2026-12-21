@@ -207,3 +207,11 @@ flowchart LR
 1. **Server Streaming Core:** Chỉ làm nhiệm vụ bắt buộc phải tập trung (Ingest, Pydantic v2 validation, L2 sequence integrity, lưu trữ Bronze/Silver/Gold).
 2. **Thin Distribution Gateway (`distribution/`):** Phát WebSocket delta (`trades`, `depth-diffs`) từ Redpanda và cấp file Bronze Parquet (HTTP Range) để client tự dựng Order Book, tự tính indicator và tự query lịch sử cục bộ.
 3. **Batch & Orchestration Layer (`jobs/`):** Đóng gói các tác vụ định kỳ (`compact`, `backfill`) dưới dạng hàm Python thuần idempotent để có thể chạy độc lập hoặc điều phối qua **Flowforge**.
+
+### 5.1. Triển khai hiện tại (Sprint 6)
+
+- **Gateway (`marketstream.distribution.main`):** lắng nghe cấu hình qua `MARKETSTREAM_DISTRIBUTION_HOST`/`MARKETSTREAM_DISTRIBUTION_PORT`, phục vụ `/health`, `/parquet/files`, `/parquet/files/{relative_path}` (hỗ trợ HTTP Range) và `/ws/stream?streams=trades,depth-diffs`.
+- **Broadcaster:** fan-out delta từ Redpanda theo `stream`, hỗ trợ subscriber `all`, tự loại bỏ websocket chết khi gửi lỗi và giải phóng subscriber khi ngắt kết nối.
+- **Shutdown an toàn:** task tiêu thụ Redpanda được `cancel` và `await` có kiểm soát trước khi đóng consumer.
+- **Batch jobs:** `backfill_missing_klines` gom các epoch thiếu thành từng run liên tục và chia request tối đa 1000 nến/lần (xử lý được gap > 1000 và gap thưa); `compact_bronze_day` deduplicate theo `event_id`, ghi atomic và idempotent. Cả hai chạy được qua CLI `marketstream-jobs`.
+- **Vận hành:** service `distribution` có healthcheck trong Docker Compose; kịch bản kiểm chứng nằm trong `docs/dev/chaos-and-debugging.md` (mục 5–6).
