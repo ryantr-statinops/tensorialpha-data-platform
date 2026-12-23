@@ -1,9 +1,11 @@
 """Pydantic v2 data contracts for MetaTrader 5 market data."""
 
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -250,3 +252,70 @@ class BarContract(BaseModel):
     @property
     def price_range(self) -> Decimal:
         return self.high_price - self.low_price
+
+
+Mt5Contract = TickContract | BarContract
+
+MT5_TICK_STREAM = "tick"
+MT5_BAR_STREAM = "bar"
+
+_TICK_STREAM_ALIASES = {"tick", "ticks", "quote", "quotes"}
+_BAR_STREAM_ALIASES = {"bar", "bars", "candle", "candles", "ohlc"}
+
+
+def mt5_stream_type_for_contract(contract: TickContract | BarContract) -> str:
+    """Return the canonical MT5 stream type for a validated contract."""
+    if isinstance(contract, BarContract):
+        return MT5_BAR_STREAM
+    return MT5_TICK_STREAM
+
+
+def parse_mt5_tick(payload: Mapping[str, Any]) -> TickContract:
+    """Validate a raw MT5 tick payload."""
+    return TickContract.model_validate(payload)
+
+
+def parse_mt5_bar(payload: Mapping[str, Any]) -> BarContract:
+    """Validate a raw MT5 bar payload."""
+    return BarContract.model_validate(payload)
+
+
+def _declared_stream_type(envelope: Mapping[str, Any], payload: Mapping[str, Any]) -> str | None:
+    for source in (envelope, payload):
+        for key in ("stream_type", "type", "event_type"):
+            value = source.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip().lower()
+    return None
+
+
+def validate_mt5_event(envelope: Mapping[str, Any]) -> Mt5Contract:
+    """Validate an MT5 envelope (or bare payload) into a tick or bar contract.
+
+    The stream type is read from ``stream_type``/``type``/``event_type`` when
+    present and otherwise inferred from payload fields (``bid``/``ask`` for
+    ticks, ``timeframe``/``open_price`` for bars).
+    """
+    raw_payload = envelope.get("payload", envelope)
+    if not isinstance(raw_payload, Mapping):
+        raise ValueError("MT5 envelope payload must be a mapping")
+
+    payload: dict[str, Any] = dict(raw_payload)
+    for routing_key in ("stream_type", "type", "event_type"):
+        payload.pop(routing_key, None)
+    if "symbol" not in payload and isinstance(envelope.get("symbol"), str):
+        payload["symbol"] = envelope["symbol"]
+
+    declared = _declared_stream_type(envelope, payload)
+    if declared in _TICK_STREAM_ALIASES:
+        return parse_mt5_tick(payload)
+    if declared in _BAR_STREAM_ALIASES:
+        return parse_mt5_bar(payload)
+    if declared is not None:
+        raise ValueError(f"Unknown MT5 stream_type: {declared!r}")
+
+    if {"timeframe", "open_price"} <= set(payload):
+        return parse_mt5_bar(payload)
+    if {"bid", "ask"} <= set(payload):
+        return parse_mt5_tick(payload)
+    raise ValueError("Cannot infer MT5 stream type from payload fields")
