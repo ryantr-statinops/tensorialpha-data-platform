@@ -50,10 +50,14 @@ class RedpandaProducer:
         if self._producer is not None:
             await self._producer.stop()
 
-    async def send_envelope(self, envelope: dict[str, Any]) -> None:
-        """Serialize and publish an event envelope to the appropriate topic."""
+    async def send_message(self, topic: str, value: dict[str, Any], key: str) -> None:
+        """Publish a pre-routed envelope to an explicit topic."""
         if self._producer is None:
             raise RuntimeError("RedpandaProducer has not been started")
+        await self._producer.send_and_wait(topic, value=value, key=key)
+
+    async def send_envelope(self, envelope: dict[str, Any]) -> None:
+        """Serialize and publish an event envelope to the appropriate topic."""
         topic = resolve_topic_for_envelope(envelope, self.topics)
         symbol = envelope.get("symbol", "BTCUSDT")
-        await self._producer.send_and_wait(topic, value=envelope, key=symbol)
+        await self.send_message(topic, envelope, key=symbol)
