@@ -5,10 +5,11 @@ import json
 import pytest
 from prometheus_client import CollectorRegistry
 
-from marketstream.config import TopicsConfig
+from marketstream.config import Mt5Config, TopicsConfig
 from marketstream.observability.metrics import MarketStreamMetrics
 from marketstream.transport.consumer import RedpandaConsumer
 from marketstream.transport.producer import RedpandaProducer, resolve_topic_for_envelope
+from marketstream.transport.topics import mt5_topics_for_symbols, resolve_mt5_topic
 
 
 def test_resolve_topic_for_envelope() -> None:
@@ -25,6 +26,54 @@ def test_resolve_topic_for_envelope() -> None:
     )
     with pytest.raises(ValueError, match="Unknown event_type"):
         resolve_topic_for_envelope({"payload": {"e": "unknown"}}, topics)
+
+
+@pytest.mark.unit
+def test_resolve_mt5_topic_per_symbol_and_stream() -> None:
+    config = Mt5Config()
+
+    tick_topic = resolve_mt5_topic(
+        {"symbol": "XAUUSD", "stream_type": "tick", "payload": {"bid": "1", "ask": "2"}},
+        config,
+    )
+    bar_topic = resolve_mt5_topic(
+        {"symbol": "eurusd", "payload": {"timeframe": "M1", "open_price": "1.08"}},
+        config,
+    )
+    inferred_tick = resolve_mt5_topic(
+        {"symbol": "GBPUSD", "payload": {"bid": "1", "ask": "2"}}, config
+    )
+
+    assert tick_topic == "market.xauusd.ticks"
+    assert bar_topic == "market.eurusd.bars"
+    assert inferred_tick == "market.gbpusd.ticks"
+
+
+@pytest.mark.unit
+def test_mt5_topics_for_symbols_dedupes_and_covers_both_streams() -> None:
+    config = Mt5Config()
+
+    topics = mt5_topics_for_symbols(config, ["XAUUSD", "EURUSD", "xauusd"])
+
+    assert topics == [
+        "market.xauusd.ticks",
+        "market.xauusd.bars",
+        "market.eurusd.ticks",
+        "market.eurusd.bars",
+    ]
+
+
+@pytest.mark.unit
+def test_resolve_mt5_topic_rejects_missing_symbol_and_unknown_stream() -> None:
+    config = Mt5Config()
+
+    with pytest.raises(ValueError, match="requires a symbol"):
+        resolve_mt5_topic({"payload": {"bid": "1", "ask": "2"}}, config)
+    with pytest.raises(ValueError, match="Unknown MT5 stream_type"):
+        resolve_mt5_topic(
+            {"symbol": "XAUUSD", "stream_type": "depth", "payload": {"bid": "1", "ask": "2"}},
+            config,
+        )
 
 
 class _FakeAIOProducer:
