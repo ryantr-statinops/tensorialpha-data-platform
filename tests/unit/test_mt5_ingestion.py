@@ -25,6 +25,12 @@ from marketstream.ingestion.mt5_mapper import (
 )
 from marketstream.ingestion.mt5_replay import ReplayMt5Client
 from marketstream.ingestion.mt5_rpc_client import Mt5RpcClient
+from marketstream.ingestion.mt5_symbols import (
+    discover_symbol_specs,
+    raw_symbol_info_to_spec,
+    sync_configured_symbols,
+    validate_configured_symbols,
+)
 
 
 def make_raw_tick(
@@ -421,3 +427,38 @@ async def test_rpc_client_without_mt5linux_raises_connection_error() -> None:
 
     with pytest.raises(Mt5ConnectionError, match="mt5linux"):
         await client.connect()
+
+
+@pytest.mark.unit
+def test_raw_symbol_info_converts_to_spec() -> None:
+    spec = raw_symbol_info_to_spec(make_raw_symbol_info("XAUUSD"), broker="DemoBroker")
+
+    assert spec.symbol == "XAUUSD"
+    assert spec.broker == "demobroker"
+    assert spec.tick_size == Decimal("0.01")
+    assert spec.contract_size == Decimal("100")
+
+
+@pytest.mark.unit
+async def test_discover_and_sync_configured_symbols() -> None:
+    client = FakeMt5Client(
+        symbols_by_name={
+            "XAUUSD": make_raw_symbol_info("XAUUSD"),
+            "EURUSD": make_raw_symbol_info("EURUSD"),
+            "GBPUSD": make_raw_symbol_info("GBPUSD"),
+        }
+    )
+
+    specs = await discover_symbol_specs(client)
+    selected = await sync_configured_symbols(client, ["eurusd", "XAUUSD"])
+
+    assert set(specs) == {"XAUUSD", "EURUSD", "GBPUSD"}
+    assert list(selected) == ["EURUSD", "XAUUSD"]
+
+
+@pytest.mark.unit
+def test_validate_configured_symbols_reports_missing_symbols() -> None:
+    specs = {"XAUUSD": raw_symbol_info_to_spec(make_raw_symbol_info("XAUUSD"))}
+
+    with pytest.raises(Mt5Error, match="US30"):
+        validate_configured_symbols(["XAUUSD", "US30"], specs)
