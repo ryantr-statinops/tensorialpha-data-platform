@@ -3,6 +3,7 @@
 import re
 from datetime import UTC, datetime
 from decimal import Decimal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -123,3 +124,129 @@ class TickContract(BaseModel):
     @property
     def spread(self) -> Decimal:
         return self.ask - self.bid
+
+
+class Timeframe(StrEnum):
+    """Canonical MT5 chart timeframes."""
+
+    M1 = "M1"
+    M2 = "M2"
+    M3 = "M3"
+    M4 = "M4"
+    M5 = "M5"
+    M6 = "M6"
+    M10 = "M10"
+    M12 = "M12"
+    M15 = "M15"
+    M20 = "M20"
+    M30 = "M30"
+    H1 = "H1"
+    H2 = "H2"
+    H3 = "H3"
+    H4 = "H4"
+    H6 = "H6"
+    H8 = "H8"
+    H12 = "H12"
+    D1 = "D1"
+    W1 = "W1"
+    MN1 = "MN1"
+
+    @property
+    def seconds(self) -> int | None:
+        """Fixed bar duration in seconds, or ``None`` for month bars."""
+        return _TIMEFRAME_SECONDS.get(self)
+
+
+_TIMEFRAME_SECONDS: dict[Timeframe, int] = {
+    Timeframe.M1: 60,
+    Timeframe.M2: 120,
+    Timeframe.M3: 180,
+    Timeframe.M4: 240,
+    Timeframe.M5: 300,
+    Timeframe.M6: 360,
+    Timeframe.M10: 600,
+    Timeframe.M12: 720,
+    Timeframe.M15: 900,
+    Timeframe.M20: 1200,
+    Timeframe.M30: 1800,
+    Timeframe.H1: 3600,
+    Timeframe.H2: 7200,
+    Timeframe.H3: 10800,
+    Timeframe.H4: 14400,
+    Timeframe.H6: 21600,
+    Timeframe.H8: 28800,
+    Timeframe.H12: 43200,
+    Timeframe.D1: 86400,
+    Timeframe.W1: 604800,
+}
+
+
+class BarContract(BaseModel):
+    """Pydantic v2 contract for an MT5 OHLC bar."""
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    broker: str = Field(default="mt5", min_length=1)
+    symbol: str
+    timeframe: Timeframe
+    open_time_ms: int = Field(gt=0)
+    close_time_ms: int = Field(gt=0)
+    open_price: Decimal = Field(gt=Decimal("0"))
+    high_price: Decimal = Field(gt=Decimal("0"))
+    low_price: Decimal = Field(gt=Decimal("0"))
+    close_price: Decimal = Field(gt=Decimal("0"))
+    tick_volume: int = Field(ge=0)
+    real_volume: Decimal = Field(default=Decimal("0"), ge=Decimal("0"))
+    spread: int = Field(default=0, ge=0)
+    is_closed: bool = True
+    received_at_utc: datetime
+
+    @field_validator("broker", mode="before")
+    @classmethod
+    def _strip_bar_broker(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator("symbol", mode="before")
+    @classmethod
+    def _normalize_bar_symbol(cls, value: object) -> object:
+        if isinstance(value, str):
+            return _normalize_symbol(value.strip())
+        return value
+
+    @field_validator("timeframe", mode="before")
+    @classmethod
+    def _normalize_timeframe(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().upper()
+        return value
+
+    @field_validator("received_at_utc", mode="after")
+    @classmethod
+    def _require_bar_received_at_utc(cls, value: datetime) -> datetime:
+        return _require_utc(value)
+
+    @model_validator(mode="after")
+    def _check_ohlc(self) -> "BarContract":
+        if self.close_time_ms <= self.open_time_ms:
+            raise ValueError("close_time_ms must be > open_time_ms")
+        if self.high_price < max(self.open_price, self.close_price):
+            raise ValueError("high_price must be >= max(open_price, close_price)")
+        if self.low_price > min(self.open_price, self.close_price):
+            raise ValueError("low_price must be <= min(open_price, close_price)")
+        if self.high_price < self.low_price:
+            raise ValueError("high_price must be >= low_price")
+        return self
+
+    @property
+    def open_time_utc(self) -> datetime:
+        return datetime.fromtimestamp(self.open_time_ms / 1000, tz=UTC)
+
+    @property
+    def close_time_utc(self) -> datetime:
+        return datetime.fromtimestamp(self.close_time_ms / 1000, tz=UTC)
+
+    @property
+    def price_range(self) -> Decimal:
+        return self.high_price - self.low_price
