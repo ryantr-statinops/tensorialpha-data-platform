@@ -8,6 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from prometheus_client import CollectorRegistry
 
 from marketstream.config import Mt5Config
 from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
@@ -37,6 +38,7 @@ from marketstream.ingestion.mt5_symbols import (
     validate_configured_symbols,
 )
 from marketstream.ingestion.mt5_tick_poller import Mt5TickPoller
+from marketstream.observability.metrics import MarketStreamMetrics
 
 
 def make_raw_tick(
@@ -703,3 +705,72 @@ def test_envelope_for_contract_is_jsonable_and_deterministic() -> None:
     assert envelope["ingested_at_utc"] == "2026-12-20T01:00:00+00:00"
     assert envelope["payload"]["received_at_utc"].endswith("+00:00")
     json.dumps(envelope)  # must not raise on Decimal/datetime/Timeframe values
+
+
+@pytest.mark.unit
+async def test_pollers_record_mt5_metrics() -> None:
+    registry = CollectorRegistry()
+    metrics = MarketStreamMetrics(registry=registry)
+    client = FakeMt5Client(
+        ticks_by_symbol={"XAUUSD": [make_raw_tick(1_000)]},
+        bars_by_symbol_timeframe={("XAUUSD", Timeframe.M15): [make_raw_bar()]},
+    )
+
+    async def on_contract(contract) -> None:
+        return None
+
+    tick_poller = Mt5TickPoller(
+        client,
+        symbols=["XAUUSD"],
+        on_contract=on_contract,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+        metrics=metrics,
+    )
+    bar_poller = Mt5BarPoller(
+        client,
+        symbols=["XAUUSD"],
+        timeframes=[Timeframe.M15],
+        on_contract=on_contract,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+        metrics=metrics,
+    )
+
+    await tick_poller.poll_once()
+    await bar_poller.poll_once()
+
+    assert registry.get_sample_value("mt5_ticks_polled_total", {"symbol": "XAUUSD"}) == 1.0
+    assert (
+        registry.get_sample_value("mt5_bars_polled_total", {"symbol": "XAUUSD", "timeframe": "M15"})
+        == 1.0
+    )
+    assert registry.get_sample_value("mt5_last_tick_age_seconds", {"symbol": "XAUUSD"}) is not None
+
+
+@pytest.mark.unit
+async def test_tick_poller_records_poll_errors() -> None:
+    registry = CollectorRegistry()
+    metrics = MarketStreamMetrics(registry=registry)
+    client = FlakyMt5Client(
+        failures=1,
+        ticks_by_symbol={"XAUUSD": [make_raw_tick(1_000)]},
+    )
+
+    async def on_contract(contract) -> None:
+        return None
+
+    poller = Mt5TickPoller(
+        client,
+        symbols=["XAUUSD"],
+        on_contract=on_contract,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+        metrics=metrics,
+    )
+
+    assert await poller.poll_once() == 0
+    assert (
+        registry.get_sample_value(
+            "mt5_poll_errors_total",
+            {"symbol": "XAUUSD", "error_type": "Mt5ConnectionError"},
+        )
+        == 1.0
+    )
