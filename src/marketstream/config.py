@@ -1,11 +1,48 @@
 """Application configuration loader for MarketStream."""
 
+import re
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from marketstream.contracts.mt5 import Timeframe
+
+_MT5_SYMBOL_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-#_]*$")
+
+
+def _normalize_mt5_symbols(value: Any) -> Any:
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, (list, tuple)):
+        normalized: list[str] = []
+        for item in value:
+            if isinstance(item, str):
+                symbol = item.strip().upper()
+                if not _MT5_SYMBOL_PATTERN.match(symbol):
+                    raise ValueError(f"MT5 symbol {item!r} contains invalid characters")
+                if symbol not in normalized:
+                    normalized.append(symbol)
+            else:
+                normalized.append(item)
+        return normalized
+    return value
+
+
+def _normalize_timeframes(value: Any) -> Any:
+    if isinstance(value, str):
+        value = [value]
+    if isinstance(value, (list, tuple)):
+        normalized: list[Any] = []
+        for item in value:
+            candidate = item.strip().upper() if isinstance(item, str) else item
+            if candidate not in normalized:
+                normalized.append(candidate)
+        return normalized
+    return value
 
 
 class AppConfig(BaseModel):
@@ -28,6 +65,60 @@ class BinanceConfig(BaseModel):
     heartbeat_interval_sec: int = 30
     reconnect_base_sec: float = 1.0
     reconnect_max_sec: float = 60.0
+
+
+class Mt5Config(BaseModel):
+    """MetaTrader 5 connector configuration (local-host Wine terminal)."""
+
+    enabled: bool = False
+    terminal_host: str = "mt5-terminal"
+    terminal_port: int = Field(default=18812, gt=0, le=65535)
+    broker: str = Field(default="mt5", min_length=1)
+    broker_timezone: str = "UTC"
+    symbols: list[str] = Field(default_factory=lambda: ["XAUUSD", "EURUSD"])
+    timeframes: list[Timeframe] = Field(
+        default_factory=lambda: [Timeframe.M1, Timeframe.M5, Timeframe.M15, Timeframe.H1]
+    )
+    tick_poll_interval_sec: float = Field(default=0.5, gt=0)
+    bar_poll_interval_sec: float = Field(default=5.0, gt=0)
+    history_lookback_days: int = Field(default=90, gt=0)
+
+    @field_validator("broker", mode="before")
+    @classmethod
+    def _normalize_broker(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator("broker_timezone", mode="before")
+    @classmethod
+    def _validate_broker_timezone(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            candidate = value.strip()
+            try:
+                ZoneInfo(candidate)
+            except (ZoneInfoNotFoundError, ValueError) as exc:
+                raise ValueError(f"unknown broker timezone: {value!r}") from exc
+            return candidate
+        return value
+
+    @field_validator("symbols", mode="before")
+    @classmethod
+    def _normalize_symbols(cls, value: Any) -> Any:
+        return _normalize_mt5_symbols(value)
+
+    @field_validator("timeframes", mode="before")
+    @classmethod
+    def _normalize_timeframe_values(cls, value: Any) -> Any:
+        return _normalize_timeframes(value)
+
+    @model_validator(mode="after")
+    def _validate_enabled_coverage(self) -> "Mt5Config":
+        if self.enabled and not self.symbols:
+            raise ValueError("mt5.symbols must not be empty when MT5 is enabled")
+        if self.enabled and not self.timeframes:
+            raise ValueError("mt5.timeframes must not be empty when MT5 is enabled")
+        return self
 
 
 class TopicsConfig(BaseModel):
@@ -62,6 +153,7 @@ class Settings(BaseSettings):
 
     app: AppConfig = Field(default_factory=AppConfig)
     binance: BinanceConfig = Field(default_factory=BinanceConfig)
+    mt5: Mt5Config = Field(default_factory=Mt5Config)
     redpanda: RedpandaConfig = Field(default_factory=RedpandaConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
     observability: ObservabilityConfig = Field(default_factory=ObservabilityConfig)
