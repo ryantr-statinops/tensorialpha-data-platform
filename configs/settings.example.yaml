@@ -15,6 +15,26 @@ binance:
   reconnect_base_sec: 1.0
   reconnect_max_sec: 60.0
 
+mt5:
+  enabled: false
+  terminal_host: mt5-terminal
+  terminal_port: 18812
+  broker: mt5
+  broker_timezone: UTC
+  symbols:
+    - XAUUSD
+    - EURUSD
+  timeframes:
+    - M1
+    - M5
+    - M15
+    - H1
+  tick_poll_interval_sec: 0.5
+  bar_poll_interval_sec: 5.0
+  history_lookback_days: 90
+  tick_topic_template: market.{symbol}.ticks
+  bar_topic_template: market.{symbol}.bars
+
 redpanda:
   bootstrap_servers: localhost:19092
   topics:
