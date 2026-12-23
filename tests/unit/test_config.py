@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from marketstream.config import Settings, load_settings
+from marketstream.config import Mt5Config, Settings, load_settings
 from marketstream.contracts.mt5 import Timeframe
 
 
@@ -78,3 +78,31 @@ def test_load_mt5_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.mt5.enabled is True
     assert settings.mt5.symbols == ["XAUUSD", "US30"]
     assert settings.mt5.tick_poll_interval_sec == 0.1
+
+
+@pytest.mark.unit
+def test_mt5_topic_templates_resolve_per_symbol_and_stream() -> None:
+    config = Mt5Config()
+
+    assert config.tick_topic("XAUUSD") == "market.xauusd.ticks"
+    assert config.bar_topic("eurusd") == "market.eurusd.bars"
+    assert config.topic_for("GBPUSD", "ticks") == "market.gbpusd.ticks"
+    assert config.topic_for("US30", "BAR") == "market.us30.bars"
+
+
+@pytest.mark.unit
+def test_mt5_topic_templates_support_custom_templates() -> None:
+    config = Mt5Config(tick_topic_template="mt5.{symbol}.tick.v1")
+
+    assert config.tick_topic("XAUUSD") == "mt5.xauusd.tick.v1"
+    assert config.bar_topic("XAUUSD") == "market.xauusd.bars"
+
+
+@pytest.mark.unit
+def test_mt5_topic_for_rejects_unknown_stream_and_symbol() -> None:
+    config = Mt5Config()
+
+    with pytest.raises(ValueError, match="Unknown MT5 stream"):
+        config.topic_for("XAUUSD", "depth")
+    with pytest.raises(ValueError, match="invalid characters"):
+        config.tick_topic("XAU USD")
