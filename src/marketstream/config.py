@@ -82,6 +82,8 @@ class Mt5Config(BaseModel):
     tick_poll_interval_sec: float = Field(default=0.5, gt=0)
     bar_poll_interval_sec: float = Field(default=5.0, gt=0)
     history_lookback_days: int = Field(default=90, gt=0)
+    tick_topic_template: str = "market.{symbol}.ticks"
+    bar_topic_template: str = "market.{symbol}.bars"
 
     @field_validator("broker", mode="before")
     @classmethod
@@ -118,7 +120,29 @@ class Mt5Config(BaseModel):
             raise ValueError("mt5.symbols must not be empty when MT5 is enabled")
         if self.enabled and not self.timeframes:
             raise ValueError("mt5.timeframes must not be empty when MT5 is enabled")
+        if "{symbol}" not in self.tick_topic_template:
+            raise ValueError("mt5.tick_topic_template must contain '{symbol}'")
+        if "{symbol}" not in self.bar_topic_template:
+            raise ValueError("mt5.bar_topic_template must contain '{symbol}'")
         return self
+
+    def topic_for(self, symbol: str, stream: str) -> str:
+        """Resolve the canonical Redpanda topic for an MT5 symbol/stream."""
+        normalized_symbol = _normalize_mt5_symbols([symbol])[0]
+        stream_key = stream.strip().lower()
+        if stream_key in {"tick", "ticks"}:
+            template = self.tick_topic_template
+        elif stream_key in {"bar", "bars"}:
+            template = self.bar_topic_template
+        else:
+            raise ValueError(f"Unknown MT5 stream {stream!r}; expected 'tick' or 'bar'")
+        return template.format(symbol=normalized_symbol.lower())
+
+    def tick_topic(self, symbol: str) -> str:
+        return self.topic_for(symbol, "tick")
+
+    def bar_topic(self, symbol: str) -> str:
+        return self.topic_for(symbol, "bar")
 
 
 class TopicsConfig(BaseModel):
