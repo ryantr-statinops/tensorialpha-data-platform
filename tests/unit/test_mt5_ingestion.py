@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from marketstream.config import Mt5Config
 from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
 from marketstream.ingestion.mt5_bar_poller import Mt5BarPoller
 from marketstream.ingestion.mt5_client import (
@@ -26,6 +27,7 @@ from marketstream.ingestion.mt5_mapper import (
     map_bar,
     map_tick,
 )
+from marketstream.ingestion.mt5_publisher import Mt5EnvelopePublisher, envelope_for_contract
 from marketstream.ingestion.mt5_replay import ReplayMt5Client
 from marketstream.ingestion.mt5_rpc_client import Mt5RpcClient
 from marketstream.ingestion.mt5_symbols import (
@@ -660,3 +662,44 @@ async def test_connector_run_exits_on_request_stop() -> None:
 
     assert connector.running is False
     assert client.connected is False
+
+
+class RecordingProducer:
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, dict, str]] = []
+
+    async def send_message(self, topic: str, value: dict, key: str) -> None:
+        self.sent.append((topic, value, key))
+
+
+@pytest.mark.unit
+async def test_publisher_routes_ticks_and_bars_with_symbol_keys() -> None:
+    producer = RecordingProducer()
+    publisher = Mt5EnvelopePublisher(producer, Mt5Config())
+    tick = map_tick(make_raw_tick(), symbol="XAUUSD")
+    bar = map_bar(make_raw_bar(), symbol="EURUSD", timeframe=Timeframe.M15)
+
+    await publisher(tick)
+    envelope = await publisher.publish(bar)
+
+    assert producer.sent[0][0] == "market.xauusd.ticks"
+    assert producer.sent[0][2] == "XAUUSD"
+    assert producer.sent[0][1]["stream_type"] == "tick"
+    assert producer.sent[0][1]["payload"]["bid"] == "2650.10"
+    assert producer.sent[1][0] == "market.eurusd.bars"
+    assert producer.sent[1][2] == "EURUSD"
+    assert envelope["payload"]["timeframe"] == "M15"
+    assert envelope["source"] == "mt5"
+
+
+@pytest.mark.unit
+def test_envelope_for_contract_is_jsonable_and_deterministic() -> None:
+    tick = map_tick(make_raw_tick(), symbol="XAUUSD")
+    ingested = datetime(2026, 12, 20, 1, 0, tzinfo=UTC)
+
+    envelope = envelope_for_contract(tick, event_id="evt-1", ingested_at_utc=ingested)
+
+    assert envelope["event_id"] == "evt-1"
+    assert envelope["ingested_at_utc"] == "2026-12-20T01:00:00+00:00"
+    assert envelope["payload"]["received_at_utc"].endswith("+00:00")
+    json.dumps(envelope)  # must not raise on Decimal/datetime/Timeframe values
