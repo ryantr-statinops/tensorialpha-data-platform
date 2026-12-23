@@ -1,5 +1,6 @@
 """Unit tests for MT5 ingestion client, mapper, replay, and RPC adapter."""
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from marketstream.contracts.mt5 import Timeframe
+from marketstream.contracts.mt5 import TickContract, Timeframe
 from marketstream.ingestion.mt5_client import (
     Mt5Client,
     Mt5ConnectionError,
@@ -31,6 +32,7 @@ from marketstream.ingestion.mt5_symbols import (
     sync_configured_symbols,
     validate_configured_symbols,
 )
+from marketstream.ingestion.mt5_tick_poller import Mt5TickPoller
 
 
 def make_raw_tick(
@@ -462,3 +464,98 @@ def test_validate_configured_symbols_reports_missing_symbols() -> None:
 
     with pytest.raises(Mt5Error, match="US30"):
         validate_configured_symbols(["XAUUSD", "US30"], specs)
+
+
+class FlakyMt5Client(FakeMt5Client):
+    """Fake client whose first fetch_ticks calls fail transiently."""
+
+    def __init__(self, *, failures: int = 1, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self._failures_left = failures
+
+    async def fetch_ticks(self, symbol, start_time_utc, count):
+        if self._failures_left > 0:
+            self._failures_left -= 1
+            raise Mt5ConnectionError("transient terminal hiccup")
+        return await super().fetch_ticks(symbol, start_time_utc, count)
+
+
+@pytest.mark.unit
+async def test_tick_poller_emits_once_and_dedupes_overlapping_polls() -> None:
+    client = FakeMt5Client(
+        ticks_by_symbol={
+            "XAUUSD": [
+                make_raw_tick(2_000),
+                make_raw_tick(1_000),
+                make_raw_tick(1_000, bid="2650.20"),
+            ]
+        }
+    )
+    received: list[TickContract] = []
+
+    async def on_tick(contract: TickContract) -> None:
+        received.append(contract)
+
+    poller = Mt5TickPoller(
+        client,
+        symbols=["XAUUSD"],
+        on_contract=on_tick,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+
+    assert await poller.poll_once() == 3
+    assert await poller.poll_once() == 0
+    assert [t.time_msc for t in received] == [1000, 1000, 2000]
+    assert received[1].bid == Decimal("2650.20")
+
+
+@pytest.mark.unit
+async def test_tick_poller_retries_after_transient_error() -> None:
+    client = FlakyMt5Client(
+        failures=1,
+        ticks_by_symbol={"XAUUSD": [make_raw_tick(1_000)]},
+    )
+    received: list[TickContract] = []
+
+    async def on_tick(contract: TickContract) -> None:
+        received.append(contract)
+
+    poller = Mt5TickPoller(
+        client,
+        symbols=["XAUUSD"],
+        on_contract=on_tick,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+
+    assert await poller.poll_once() == 0
+    assert await poller.poll_once() == 1
+    assert len(received) == 1
+
+
+@pytest.mark.unit
+async def test_tick_poller_run_loop_stops_on_event() -> None:
+    client = FakeMt5Client(ticks_by_symbol={"XAUUSD": [make_raw_tick(1_000)]})
+    received: list[TickContract] = []
+
+    async def on_tick(contract: TickContract) -> None:
+        received.append(contract)
+
+    poller = Mt5TickPoller(
+        client,
+        symbols=["XAUUSD"],
+        on_contract=on_tick,
+        poll_interval_sec=0.01,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+    stop_event = asyncio.Event()
+    task = asyncio.create_task(poller.run(stop_event))
+    try:
+        for _ in range(100):
+            if received:
+                break
+            await asyncio.sleep(0.01)
+    finally:
+        stop_event.set()
+        await asyncio.wait_for(task, timeout=2)
+
+    assert len(received) == 1
