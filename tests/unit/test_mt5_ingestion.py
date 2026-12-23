@@ -19,6 +19,7 @@ from marketstream.ingestion.mt5_client import (
     RawSymbolInfo,
     RawTick,
 )
+from marketstream.ingestion.mt5_main import Mt5Connector
 from marketstream.ingestion.mt5_mapper import (
     broker_time_to_utc_ms,
     decimal_from,
@@ -594,3 +595,68 @@ async def test_bar_poller_emits_closed_bars_once_and_skips_partial() -> None:
         ("EURUSD", Timeframe.M1),
     }
     assert all(b.is_closed for b in received)
+
+
+def _connected_mt5_demo():
+    client = FakeMt5Client(
+        ticks_by_symbol={"XAUUSD": [make_raw_tick(1_000)]},
+        bars_by_symbol_timeframe={("EURUSD", Timeframe.M15): [make_raw_bar()]},
+    )
+    received: list = []
+
+    async def on_contract(contract) -> None:
+        received.append(contract)
+
+    tick_poller = Mt5TickPoller(
+        client,
+        symbols=["XAUUSD"],
+        on_contract=on_contract,
+        poll_interval_sec=0.01,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+    bar_poller = Mt5BarPoller(
+        client,
+        symbols=["EURUSD"],
+        timeframes=[Timeframe.M15],
+        on_contract=on_contract,
+        poll_interval_sec=0.01,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+    return client, received, tick_poller, bar_poller
+
+
+async def _wait_until(predicate, attempts: int = 100) -> None:
+    for _ in range(attempts):
+        if predicate():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("condition not met within timeout")
+
+
+@pytest.mark.unit
+async def test_connector_lifecycle_start_poll_stop_is_graceful() -> None:
+    client, received, tick_poller, bar_poller = _connected_mt5_demo()
+    connector = Mt5Connector(client, tick_poller=tick_poller, bar_poller=bar_poller)
+
+    await connector.start()
+    await _wait_until(lambda: len(received) >= 2)
+    await connector.stop()
+    await connector.stop()  # idempotent
+
+    assert connector.running is False
+    assert client.connected is False
+    assert {type(item).__name__ for item in received} == {"TickContract", "BarContract"}
+
+
+@pytest.mark.unit
+async def test_connector_run_exits_on_request_stop() -> None:
+    client, received, tick_poller, bar_poller = _connected_mt5_demo()
+    connector = Mt5Connector(client, tick_poller=tick_poller, bar_poller=bar_poller)
+
+    task = asyncio.create_task(connector.run())
+    await _wait_until(lambda: len(received) >= 1)
+    connector.request_stop()
+    await asyncio.wait_for(task, timeout=2)
+
+    assert connector.running is False
+    assert client.connected is False
