@@ -16,6 +16,7 @@ from marketstream.ingestion.mt5_client import (
 from marketstream.ingestion.mt5_mapper import (
     broker_time_to_utc_ms,
     decimal_from,
+    map_bar,
     map_tick,
 )
 
@@ -193,3 +194,45 @@ def test_broker_time_to_utc_ms_handles_naive_aware_and_epoch_values() -> None:
 def test_decimal_from_avoids_float_artifacts() -> None:
     assert decimal_from(2650.1) == Decimal("2650.1")
     assert decimal_from(Decimal("1.0850")) == Decimal("1.0850")
+
+
+@pytest.mark.unit
+def test_map_bar_utc_computes_close_time_from_timeframe() -> None:
+    bar = map_bar(make_raw_bar(), symbol="eurusd", timeframe=Timeframe.M15)
+
+    assert bar.symbol == "EURUSD"
+    assert bar.open_time_ms == 1_700_000_040_000
+    assert bar.close_time_ms == 1_700_000_040_000 + 900_000 - 1
+    assert bar.open_price == Decimal("1.0850")
+    assert bar.tick_volume == 120
+    assert bar.is_closed is True
+
+
+@pytest.mark.unit
+def test_map_bar_broker_timezone_conversion() -> None:
+    wall_sec = int(datetime(2024, 1, 1, 12, 0, tzinfo=UTC).timestamp())
+
+    bar = map_bar(
+        make_raw_bar(time=wall_sec),
+        symbol="EURUSD",
+        timeframe=Timeframe.M15,
+        broker_timezone="Asia/Bangkok",
+        is_closed=False,
+    )
+
+    assert bar.open_time_utc == datetime(2024, 1, 1, 5, 0, tzinfo=UTC)
+    assert bar.close_time_utc == datetime(2024, 1, 1, 5, 14, 59, 999000, tzinfo=UTC)
+    assert bar.is_closed is False
+
+
+@pytest.mark.unit
+def test_map_bar_month_timeframe_closes_at_month_end() -> None:
+    jan_open_sec = int(datetime(2024, 1, 1, tzinfo=UTC).timestamp())
+
+    bar = map_bar(
+        make_raw_bar(time=jan_open_sec),
+        symbol="EURUSD",
+        timeframe=Timeframe.MN1,
+    )
+
+    assert bar.close_time_utc == datetime(2024, 1, 31, 23, 59, 59, 999000, tzinfo=UTC)
