@@ -6,7 +6,16 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from marketstream.contracts.mt5 import BarContract, SymbolSpec, TickContract, Timeframe
+from marketstream.contracts.mt5 import (
+    BarContract,
+    SymbolSpec,
+    TickContract,
+    Timeframe,
+    mt5_stream_type_for_contract,
+    parse_mt5_bar,
+    parse_mt5_tick,
+    validate_mt5_event,
+)
 
 
 def _valid_spec_kwargs() -> dict:
@@ -182,3 +191,44 @@ def test_bar_contract_rejects_bad_times_volumes_and_timeframe() -> None:
 def test_timeframe_seconds_for_month_is_none() -> None:
     assert Timeframe.MN1.seconds is None
     assert Timeframe.D1.seconds == 86400
+
+
+@pytest.mark.unit
+def test_dispatcher_routes_tick_and_bar_envelopes() -> None:
+    tick = validate_mt5_event(
+        {"stream_type": "tick", "symbol": "XAUUSD", "payload": _valid_tick_kwargs()}
+    )
+    bar = validate_mt5_event({"stream_type": "bars", "payload": _valid_bar_kwargs()})
+
+    assert isinstance(tick, TickContract)
+    assert isinstance(bar, BarContract)
+    assert mt5_stream_type_for_contract(tick) == "tick"
+    assert mt5_stream_type_for_contract(bar) == "bar"
+
+
+@pytest.mark.unit
+def test_dispatcher_infers_stream_type_and_uses_envelope_symbol() -> None:
+    tick_kwargs = _valid_tick_kwargs()
+    del tick_kwargs["symbol"]
+    tick = validate_mt5_event({"payload": tick_kwargs, "symbol": "xauusd"})
+    bar = validate_mt5_event(_valid_bar_kwargs())
+
+    assert isinstance(tick, TickContract)
+    assert tick.symbol == "XAUUSD"
+    assert isinstance(bar, BarContract)
+
+
+@pytest.mark.unit
+def test_dispatcher_rejects_unknown_stream_type_and_bad_payload() -> None:
+    with pytest.raises(ValueError, match="Unknown MT5 stream_type"):
+        validate_mt5_event({"stream_type": "depth", "payload": _valid_tick_kwargs()})
+    with pytest.raises(ValueError, match="Cannot infer"):
+        validate_mt5_event({"payload": {"symbol": "XAUUSD"}})
+    with pytest.raises(ValueError, match="payload must be a mapping"):
+        validate_mt5_event({"payload": "not-a-mapping"})
+
+
+@pytest.mark.unit
+def test_parse_helpers_validate_directly() -> None:
+    assert isinstance(parse_mt5_tick(_valid_tick_kwargs()), TickContract)
+    assert isinstance(parse_mt5_bar(_valid_bar_kwargs()), BarContract)
