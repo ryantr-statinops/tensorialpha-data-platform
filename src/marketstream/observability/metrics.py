@@ -45,6 +45,30 @@ class MarketStreamMetrics:
             labelnames=("symbol", "reason"),
             registry=self.registry,
         )
+        self.mt5_ticks_polled_total = Counter(
+            "mt5_ticks_polled_total",
+            "Total MT5 ticks emitted by the connector tick poller",
+            labelnames=("symbol",),
+            registry=self.registry,
+        )
+        self.mt5_bars_polled_total = Counter(
+            "mt5_bars_polled_total",
+            "Total closed MT5 bars emitted by the connector bar poller",
+            labelnames=("symbol", "timeframe"),
+            registry=self.registry,
+        )
+        self.mt5_poll_errors_total = Counter(
+            "mt5_poll_errors_total",
+            "Total MT5 poll failures by error type",
+            labelnames=("symbol", "error_type"),
+            registry=self.registry,
+        )
+        self.mt5_last_tick_age_seconds = Gauge(
+            "mt5_last_tick_age_seconds",
+            "Age in seconds of the most recent MT5 tick per symbol",
+            labelnames=("symbol",),
+            registry=self.registry,
+        )
 
 
 def start_metrics_server(port: int, registry: CollectorRegistry) -> None:
