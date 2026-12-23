@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,6 +12,7 @@ from marketstream.contracts.mt5 import Timeframe
 from marketstream.ingestion.mt5_client import (
     Mt5Client,
     Mt5ConnectionError,
+    Mt5Error,
     RawBar,
     RawSymbolInfo,
     RawTick,
@@ -22,6 +24,7 @@ from marketstream.ingestion.mt5_mapper import (
     map_tick,
 )
 from marketstream.ingestion.mt5_replay import ReplayMt5Client
+from marketstream.ingestion.mt5_rpc_client import Mt5RpcClient
 
 
 def make_raw_tick(
@@ -302,3 +305,119 @@ def test_replay_client_rejects_unknown_kind(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="unknown replay kind"):
         ReplayMt5Client.from_jsonl(bad)
+
+
+class FakeMt5Module:
+    """Synchronous stand-in for the mt5linux facade used by Mt5RpcClient."""
+
+    TIMEFRAME_M15 = 15
+
+    def __init__(self, *, initialize_result: bool = True) -> None:
+        self.initialize_result = initialize_result
+        self.init_kwargs: dict | None = None
+        self.shutdown_called = False
+        self.tick_call: tuple | None = None
+        self.bar_call: tuple | None = None
+        self.ticks_result = [
+            (1_700_000_100, 2650.10, 2650.35, 2650.20, 3, 1_700_000_100_123, 6, 0),
+        ]
+        self.bars_result = [
+            {
+                "time": 1_700_000_040,
+                "open": 1.0850,
+                "high": 1.0870,
+                "low": 1.0840,
+                "close": 1.0860,
+                "tick_volume": 120,
+                "spread": 15,
+                "real_volume": 450,
+            }
+        ]
+
+    def initialize(self, host: str, port: int) -> bool:
+        self.init_kwargs = {"host": host, "port": port}
+        return self.initialize_result
+
+    def shutdown(self) -> None:
+        self.shutdown_called = True
+
+    def symbols_get(self) -> list:
+        return [make_raw_symbol_info()]
+
+    def symbol_info(self, symbol: str):
+        if symbol.upper() != "XAUUSD":
+            return None
+        return SimpleNamespace(
+            name="XAUUSD",
+            description="Gold",
+            digits=2,
+            point=0.01,
+            trade_tick_size=0.01,
+            trade_tick_value=1.0,
+            trade_contract_size=100.0,
+            volume_min=0.01,
+            volume_max=50.0,
+            volume_step=0.01,
+            currency_profit="USD",
+            currency_margin="USD",
+        )
+
+    def copy_ticks_from(self, symbol: str, start: datetime, count: int):
+        self.tick_call = (symbol, start, count)
+        return self.ticks_result
+
+    def copy_rates_from(self, symbol: str, timeframe: int, start: datetime, count: int):
+        self.bar_call = (symbol, timeframe, start, count)
+        return self.bars_result
+
+
+@pytest.mark.unit
+async def test_rpc_client_connect_fetch_and_disconnect() -> None:
+    module = FakeMt5Module()
+    client = Mt5RpcClient(host="mt5-terminal", port=18812, module=module)
+
+    await client.connect()
+    ticks = await client.fetch_ticks("XAUUSD", datetime(2024, 1, 1, tzinfo=UTC), 10)
+    bars = await client.fetch_bars("EURUSD", Timeframe.M15, datetime(2024, 1, 1, tzinfo=UTC), 5)
+    info = await client.symbol_info("XAUUSD")
+    await client.disconnect()
+
+    assert module.init_kwargs == {"host": "mt5-terminal", "port": 18812}
+    assert ticks[0].time_msc == 1_700_000_100_123
+    assert ticks[0].bid == Decimal("2650.1")
+    assert bars[0].time == 1_700_000_040
+    assert bars[0].close == Decimal("1.086")
+    assert module.bar_call is not None and module.bar_call[1] == 15
+    assert info is not None and info.trade_contract_size == Decimal("100.0")
+    assert module.shutdown_called is True
+
+
+@pytest.mark.unit
+async def test_rpc_client_maps_initialize_failure_to_connection_error() -> None:
+    client = Mt5RpcClient(module=FakeMt5Module(initialize_result=False))
+
+    with pytest.raises(Mt5ConnectionError, match="initialize failed"):
+        await client.connect()
+
+
+@pytest.mark.unit
+async def test_rpc_client_requires_connect_and_maps_none_results() -> None:
+    module = FakeMt5Module()
+    client = Mt5RpcClient(module=module)
+
+    with pytest.raises(Mt5ConnectionError, match="not connected"):
+        await client.fetch_ticks("XAUUSD", datetime(2024, 1, 1, tzinfo=UTC), 1)
+
+    await client.connect()
+    module.ticks_result = None
+    with pytest.raises(Mt5Error, match="copy_ticks_from failed"):
+        await client.fetch_ticks("XAUUSD", datetime(2024, 1, 1, tzinfo=UTC), 1)
+    await client.disconnect()
+
+
+@pytest.mark.unit
+async def test_rpc_client_without_mt5linux_raises_connection_error() -> None:
+    client = Mt5RpcClient(module=None)
+
+    with pytest.raises(Mt5ConnectionError, match="mt5linux"):
+        await client.connect()
