@@ -13,6 +13,11 @@ from marketstream.ingestion.mt5_client import (
     RawSymbolInfo,
     RawTick,
 )
+from marketstream.ingestion.mt5_mapper import (
+    broker_time_to_utc_ms,
+    decimal_from,
+    map_tick,
+)
 
 
 def make_raw_tick(
@@ -144,3 +149,47 @@ async def test_fake_client_fail_connect_raises_connection_error() -> None:
 
     with pytest.raises(Mt5ConnectionError):
         await client.connect()
+
+
+@pytest.mark.unit
+def test_map_tick_utc_broker_keeps_milliseconds() -> None:
+    received = datetime(2026, 12, 20, 1, 0, tzinfo=UTC)
+
+    tick = map_tick(make_raw_tick(), symbol="xauusd", received_at_utc=received)
+
+    assert tick.symbol == "XAUUSD"
+    assert tick.time_msc == 1_700_000_100_123
+    assert tick.bid == Decimal("2650.10")
+    assert tick.ask == Decimal("2650.35")
+    assert tick.received_at_utc == received
+
+
+@pytest.mark.unit
+def test_map_tick_broker_timezone_shifts_wall_clock_to_utc() -> None:
+    # 12:00 encoded as broker wall-clock (Asia/Bangkok, UTC+7) is 05:00 UTC.
+    wall_ms = int(datetime(2024, 1, 1, 12, 0, tzinfo=UTC).timestamp() * 1000)
+
+    tick = map_tick(
+        make_raw_tick(time_msc=wall_ms),
+        symbol="XAUUSD",
+        broker_timezone="Asia/Bangkok",
+    )
+
+    assert tick.event_time_utc == datetime(2024, 1, 1, 5, 0, tzinfo=UTC)
+
+
+@pytest.mark.unit
+def test_broker_time_to_utc_ms_handles_naive_aware_and_epoch_values() -> None:
+    assert broker_time_to_utc_ms(datetime(2024, 1, 1, 12, 0), "Asia/Bangkok") == int(
+        datetime(2024, 1, 1, 5, 0, tzinfo=UTC).timestamp() * 1000
+    )
+    assert broker_time_to_utc_ms(datetime(2024, 1, 1, 12, 0, tzinfo=UTC), "Asia/Bangkok") == int(
+        datetime(2024, 1, 1, 12, 0, tzinfo=UTC).timestamp() * 1000
+    )
+    assert broker_time_to_utc_ms(1_700_000_040, "UTC") == 1_700_000_040_000
+
+
+@pytest.mark.unit
+def test_decimal_from_avoids_float_artifacts() -> None:
+    assert decimal_from(2650.1) == Decimal("2650.1")
+    assert decimal_from(Decimal("1.0850")) == Decimal("1.0850")
