@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from marketstream.contracts.mt5 import SymbolSpec, TickContract
+from marketstream.contracts.mt5 import BarContract, SymbolSpec, TickContract, Timeframe
 
 
 def _valid_spec_kwargs() -> dict:
@@ -119,3 +119,66 @@ def test_tick_contract_defaults_last_volume_and_flags() -> None:
     assert tick.last == Decimal("0")
     assert tick.volume == Decimal("0")
     assert tick.flags == 0
+
+
+def _valid_bar_kwargs() -> dict:
+    open_ms = 1_700_000_040_000
+    return {
+        "broker": "DemoBroker",
+        "symbol": "eurusd",
+        "timeframe": "m15",
+        "open_time_ms": open_ms,
+        "close_time_ms": open_ms + 900_000 - 1,
+        "open_price": Decimal("1.0850"),
+        "high_price": Decimal("1.0870"),
+        "low_price": Decimal("1.0840"),
+        "close_price": Decimal("1.0860"),
+        "tick_volume": 120,
+        "real_volume": Decimal("450"),
+        "spread": 15,
+        "is_closed": True,
+        "received_at_utc": datetime(2026, 12, 20, 1, 15, tzinfo=UTC),
+    }
+
+
+@pytest.mark.unit
+def test_bar_contract_normalizes_symbol_and_timeframe() -> None:
+    bar = BarContract(**_valid_bar_kwargs())
+
+    assert bar.symbol == "EURUSD"
+    assert bar.timeframe is Timeframe.M15
+    assert bar.open_time_utc == datetime.fromtimestamp(1_700_000_040_000 / 1000, tz=UTC)
+    assert bar.price_range == Decimal("0.0030")
+    assert bar.timeframe.seconds == 900
+
+
+@pytest.mark.unit
+def test_bar_contract_rejects_invalid_ohlc_relationships() -> None:
+    with pytest.raises(ValidationError):
+        BarContract(**{**_valid_bar_kwargs(), "high_price": Decimal("1.0845")})
+    with pytest.raises(ValidationError):
+        BarContract(**{**_valid_bar_kwargs(), "low_price": Decimal("1.0855")})
+    with pytest.raises(ValidationError):
+        BarContract(
+            **{
+                **_valid_bar_kwargs(),
+                "high_price": Decimal("1.0800"),
+                "low_price": Decimal("1.0900"),
+            }
+        )
+
+
+@pytest.mark.unit
+def test_bar_contract_rejects_bad_times_volumes_and_timeframe() -> None:
+    with pytest.raises(ValidationError):
+        BarContract(**{**_valid_bar_kwargs(), "close_time_ms": 1_700_000_040_000})
+    with pytest.raises(ValidationError):
+        BarContract(**{**_valid_bar_kwargs(), "tick_volume": -1})
+    with pytest.raises(ValidationError):
+        BarContract(**{**_valid_bar_kwargs(), "timeframe": "X1"})
+
+
+@pytest.mark.unit
+def test_timeframe_seconds_for_month_is_none() -> None:
+    assert Timeframe.MN1.seconds is None
+    assert Timeframe.D1.seconds == 86400
