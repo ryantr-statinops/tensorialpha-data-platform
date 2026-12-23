@@ -2,7 +2,10 @@
 
 from pathlib import Path
 
+import pytest
+
 from marketstream.config import Settings, load_settings
+from marketstream.contracts.mt5 import Timeframe
 
 
 def test_load_settings_defaults() -> None:
@@ -20,3 +23,58 @@ def test_load_settings_from_example_yaml(example_config_path: Path) -> None:
     assert settings.binance.depth_snapshot_limit == 1000
     assert settings.storage.bronze_dir == Path("data/bronze")
     assert settings.observability.metrics_port == 8000
+
+
+@pytest.mark.unit
+def test_mt5_defaults_are_local_and_disabled() -> None:
+    settings = load_settings(None)
+
+    assert settings.mt5.enabled is False
+    assert settings.mt5.terminal_host == "mt5-terminal"
+    assert settings.mt5.terminal_port == 18812
+    assert settings.mt5.symbols == ["XAUUSD", "EURUSD"]
+    assert settings.mt5.timeframes == [Timeframe.M1, Timeframe.M5, Timeframe.M15, Timeframe.H1]
+    assert settings.mt5.tick_poll_interval_sec > 0
+    assert settings.mt5.bar_poll_interval_sec > 0
+
+
+@pytest.mark.unit
+def test_load_mt5_settings_from_yaml(tmp_path: Path) -> None:
+    config_path = tmp_path / "settings.yaml"
+    config_path.write_text(
+        "mt5:\n"
+        "  enabled: true\n"
+        "  terminal_host: mt5-terminal\n"
+        "  terminal_port: 18812\n"
+        "  broker: DemoBroker\n"
+        "  broker_timezone: Europe/London\n"
+        "  symbols: [xauusd, GBPUSD, xauusd]\n"
+        "  timeframes: [m1, h1, M1]\n"
+        "  tick_poll_interval_sec: 0.25\n"
+        "  bar_poll_interval_sec: 2.0\n"
+        "  history_lookback_days: 30\n",
+        encoding="utf-8",
+    )
+
+    settings = load_settings(config_path)
+
+    assert settings.mt5.enabled is True
+    assert settings.mt5.broker == "demobroker"
+    assert settings.mt5.broker_timezone == "Europe/London"
+    assert settings.mt5.symbols == ["XAUUSD", "GBPUSD"]
+    assert settings.mt5.timeframes == [Timeframe.M1, Timeframe.H1]
+    assert settings.mt5.tick_poll_interval_sec == 0.25
+    assert settings.mt5.history_lookback_days == 30
+
+
+@pytest.mark.unit
+def test_load_mt5_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MARKETSTREAM_MT5__ENABLED", "true")
+    monkeypatch.setenv("MARKETSTREAM_MT5__SYMBOLS", '["xauusd","US30"]')
+    monkeypatch.setenv("MARKETSTREAM_MT5__TICK_POLL_INTERVAL_SEC", "0.1")
+
+    settings = load_settings(None)
+
+    assert settings.mt5.enabled is True
+    assert settings.mt5.symbols == ["XAUUSD", "US30"]
+    assert settings.mt5.tick_poll_interval_sec == 0.1
