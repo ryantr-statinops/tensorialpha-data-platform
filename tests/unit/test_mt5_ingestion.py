@@ -9,7 +9,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from marketstream.contracts.mt5 import TickContract, Timeframe
+from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
+from marketstream.ingestion.mt5_bar_poller import Mt5BarPoller
 from marketstream.ingestion.mt5_client import (
     Mt5Client,
     Mt5ConnectionError,
@@ -559,3 +560,37 @@ async def test_tick_poller_run_loop_stops_on_event() -> None:
         await asyncio.wait_for(task, timeout=2)
 
     assert len(received) == 1
+
+
+@pytest.mark.unit
+async def test_bar_poller_emits_closed_bars_once_and_skips_partial() -> None:
+    now_sec = int(datetime.now(UTC).timestamp())
+    client = FakeMt5Client(
+        bars_by_symbol_timeframe={
+            ("EURUSD", Timeframe.M15): [
+                make_raw_bar(time=1_700_000_040),
+                make_raw_bar(time=now_sec),
+            ],
+            ("EURUSD", Timeframe.M1): [make_raw_bar(time=1_700_000_040)],
+        }
+    )
+    received: list[BarContract] = []
+
+    async def on_bar(contract: BarContract) -> None:
+        received.append(contract)
+
+    poller = Mt5BarPoller(
+        client,
+        symbols=["EURUSD"],
+        timeframes=[Timeframe.M15, Timeframe.M1],
+        on_contract=on_bar,
+        start_utc=datetime(1970, 1, 1, tzinfo=UTC),
+    )
+
+    assert await poller.poll_once() == 2
+    assert await poller.poll_once() == 0
+    assert {(b.symbol, b.timeframe) for b in received} == {
+        ("EURUSD", Timeframe.M15),
+        ("EURUSD", Timeframe.M1),
+    }
+    assert all(b.is_closed for b in received)
