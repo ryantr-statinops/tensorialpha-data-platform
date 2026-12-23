@@ -1,7 +1,9 @@
 """Unit tests for MT5 ingestion client, mapper, replay, and RPC adapter."""
 
+import json
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 
@@ -19,6 +21,7 @@ from marketstream.ingestion.mt5_mapper import (
     map_bar,
     map_tick,
 )
+from marketstream.ingestion.mt5_replay import ReplayMt5Client
 
 
 def make_raw_tick(
@@ -236,3 +239,66 @@ def test_map_bar_month_timeframe_closes_at_month_end() -> None:
     )
 
     assert bar.close_time_utc == datetime(2024, 1, 31, 23, 59, 59, 999000, tzinfo=UTC)
+
+
+def _write_replay_fixture(path: Path) -> Path:
+    records = [
+        {"kind": "tick", "symbol": "XAUUSD", "time_msc": 2000, "bid": "2651.0", "ask": "2651.2"},
+        {"kind": "tick", "symbol": "XAUUSD", "time_msc": 1000, "bid": "2650.1", "ask": "2650.3"},
+        {
+            "kind": "bar",
+            "symbol": "XAUUSD",
+            "timeframe": "M1",
+            "time": 1700000040,
+            "open": "2650.0",
+            "high": "2652.0",
+            "low": "2649.0",
+            "close": "2651.0",
+            "tick_volume": 42,
+            "spread": 20,
+            "real_volume": "100",
+        },
+        {
+            "kind": "symbol",
+            "symbol": "XAUUSD",
+            "description": "Gold",
+            "digits": 2,
+            "point": "0.01",
+            "tick_size": "0.01",
+            "trade_tick_value": "1",
+            "contract_size": "100",
+            "volume_min": "0.01",
+            "volume_max": "50",
+            "volume_step": "0.01",
+            "currency_profit": "USD",
+            "currency_margin": "USD",
+        },
+    ]
+    path.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+    return path
+
+
+@pytest.mark.unit
+async def test_replay_client_emits_sorted_ticks_bars_and_symbols(tmp_path: Path) -> None:
+    client = ReplayMt5Client.from_jsonl(_write_replay_fixture(tmp_path / "replay.jsonl"))
+
+    await client.connect()
+    ticks = await client.fetch_ticks("XAUUSD", datetime(1970, 1, 1, tzinfo=UTC), 10)
+    bars = await client.fetch_bars("XAUUSD", Timeframe.M1, datetime(1970, 1, 1, tzinfo=UTC), 10)
+    info = await client.symbol_info("xauusd")
+    await client.disconnect()
+
+    assert [t.time_msc for t in ticks] == [1000, 2000]
+    assert ticks[0].bid == Decimal("2650.1")
+    assert len(bars) == 1
+    assert bars[0].close == Decimal("2651.0")
+    assert info is not None and info.trade_contract_size == Decimal("100")
+
+
+@pytest.mark.unit
+def test_replay_client_rejects_unknown_kind(tmp_path: Path) -> None:
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text(json.dumps({"kind": "depth"}) + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unknown replay kind"):
+        ReplayMt5Client.from_jsonl(bad)
