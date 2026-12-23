@@ -6,8 +6,8 @@ from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from marketstream.contracts.mt5 import TickContract
-from marketstream.ingestion.mt5_client import RawTick
+from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
+from marketstream.ingestion.mt5_client import RawBar, RawTick
 
 _FRACTION_RE = re.compile(r"(\.\d{6})\d+")
 
@@ -73,5 +73,46 @@ def map_tick(
         last=decimal_from(raw.last),
         volume=decimal_from(raw.volume),
         flags=int(raw.flags),
+        received_at_utc=received_at_utc or datetime.now(UTC),
+    )
+
+
+def _bar_close_time_ms(open_time_utc_ms: int, timeframe: Timeframe) -> int:
+    if timeframe.seconds is not None:
+        return open_time_utc_ms + timeframe.seconds * 1000 - 1
+    open_dt = datetime.fromtimestamp(open_time_utc_ms / 1000, tz=UTC)
+    if open_dt.month == 12:
+        next_month = open_dt.replace(year=open_dt.year + 1, month=1, day=1)
+    else:
+        next_month = open_dt.replace(month=open_dt.month + 1, day=1)
+    return int(next_month.timestamp() * 1000) - 1
+
+
+def map_bar(
+    raw: RawBar,
+    *,
+    symbol: str,
+    timeframe: Timeframe,
+    broker: str = "mt5",
+    broker_timezone: str | ZoneInfo = "UTC",
+    received_at_utc: datetime | None = None,
+    is_closed: bool = True,
+) -> BarContract:
+    """Convert a raw MT5 bar to a validated :class:`BarContract` in UTC."""
+    open_time_ms = broker_time_to_utc_ms(raw.time, broker_timezone)
+    return BarContract(
+        broker=broker,
+        symbol=symbol,
+        timeframe=timeframe,
+        open_time_ms=open_time_ms,
+        close_time_ms=_bar_close_time_ms(open_time_ms, timeframe),
+        open_price=decimal_from(raw.open),
+        high_price=decimal_from(raw.high),
+        low_price=decimal_from(raw.low),
+        close_price=decimal_from(raw.close),
+        tick_volume=int(raw.tick_volume),
+        real_volume=decimal_from(raw.real_volume),
+        spread=int(raw.spread),
+        is_closed=is_closed,
         received_at_utc=received_at_utc or datetime.now(UTC),
     )
