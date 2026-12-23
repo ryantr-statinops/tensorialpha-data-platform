@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from marketstream.config import Mt5Config, Settings, load_settings
 from marketstream.contracts.mt5 import Timeframe
@@ -106,3 +107,37 @@ def test_mt5_topic_for_rejects_unknown_stream_and_symbol() -> None:
         config.topic_for("XAUUSD", "depth")
     with pytest.raises(ValueError, match="invalid characters"):
         config.tick_topic("XAU USD")
+
+
+@pytest.mark.unit
+def test_mt5_config_rejects_invalid_symbols_and_timeframes() -> None:
+    with pytest.raises(ValidationError):
+        Mt5Config(symbols=["XAU USD"])
+    with pytest.raises(ValidationError):
+        Mt5Config(symbols=[""])
+    with pytest.raises(ValidationError):
+        Mt5Config(timeframes=["X1"])
+    with pytest.raises(ValidationError):
+        Mt5Config(timeframes=["M99"])
+
+
+@pytest.mark.unit
+def test_mt5_config_rejects_bad_timezone_polling_and_templates() -> None:
+    with pytest.raises(ValidationError):
+        Mt5Config(broker_timezone="Mars/Olympus")
+    with pytest.raises(ValidationError):
+        Mt5Config(tick_poll_interval_sec=0)
+    with pytest.raises(ValidationError):
+        Mt5Config(bar_poll_interval_sec=-1)
+    with pytest.raises(ValidationError):
+        Mt5Config(tick_topic_template="market.ticks")
+    with pytest.raises(ValidationError):
+        Mt5Config(bar_topic_template="market.bars")
+
+
+@pytest.mark.unit
+def test_mt5_config_enabled_requires_symbols_and_timeframes() -> None:
+    with pytest.raises(ValidationError):
+        Mt5Config(enabled=True, symbols=[])
+    with pytest.raises(ValidationError):
+        Mt5Config(enabled=True, timeframes=[])
