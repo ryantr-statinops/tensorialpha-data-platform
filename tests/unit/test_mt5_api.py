@@ -5,11 +5,16 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from marketstream.config import Settings
 from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
 from marketstream.distribution.main import create_app
+from marketstream.distribution.mt5_queries import (
+    TimescaleMt5Repository,
+    build_bar_history_query,
+)
 from marketstream.distribution.schemas import (
     Mt5BarOut,
     Mt5TickOut,
@@ -119,3 +124,227 @@ def test_symbols_endpoint_returns_configured_mt5_symbols(tmp_path: Path) -> None
             },
         ]
     }
+
+
+class _FakeRepository:
+    def __init__(self, bars=None, tick=None) -> None:
+        self.bars = bars or []
+        self.tick = tick
+        self.bar_calls: list[dict] = []
+        self.tick_calls: list[dict] = []
+
+    async def fetch_bars(self, **kwargs):
+        self.bar_calls.append(kwargs)
+        return self.bars
+
+    async def fetch_latest_tick(self, **kwargs):
+        self.tick_calls.append(kwargs)
+        return self.tick
+
+    async def ping(self) -> bool:
+        return True
+
+
+def _normalized_bars():
+    early = normalize_mt5_bar(
+        _contract_bar(), ingested_at_utc=datetime(2026, 12, 24, 10, 1, tzinfo=UTC)
+    )
+    later = normalize_mt5_bar(
+        _contract_bar().model_copy(
+            update={
+                "open_time_ms": 1_700_000_300_000,
+                "close_time_ms": 1_700_000_600_000,
+                "open_price": Decimal("2000.50"),
+                "high_price": Decimal("2002.00"),
+                "low_price": Decimal("2000.00"),
+                "close_price": Decimal("2001.50"),
+            }
+        ),
+        ingested_at_utc=datetime(2026, 12, 24, 10, 6, tzinfo=UTC),
+    )
+    return early, later
+
+
+def _settings() -> Settings:
+    return Settings(
+        mt5={
+            "broker": "mt5",
+            "symbols": ["XAUUSD"],
+            "timeframes": ["M1", "M5"],
+        }
+    )
+
+
+def test_bars_endpoint_returns_history_and_forwards_query_filters(tmp_path: Path) -> None:
+    early, later = _normalized_bars()
+    repo = _FakeRepository(bars=[early, later])
+    client = TestClient(
+        create_app(
+            bronze_dir=tmp_path,
+            settings=_settings(),
+            mt5_repository=repo,
+        )
+    )
+    start = "2026-12-24T09:00:00+00:00"
+    end = "2026-12-24T11:00:00+00:00"
+
+    resp = client.get(
+        "/api/v1/bars",
+        params={
+            "symbol": "xauusd",
+            "timeframe": "M5",
+            "limit": 100,
+            "start": start,
+            "end": end,
+        },
+    )
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["broker"] == "mt5"
+    assert body["symbol"] == "XAUUSD"
+    assert body["timeframe"] == "M5"
+    assert [b["open_time_ms"] for b in body["bars"]] == [
+        1_700_000_000_000,
+        1_700_000_300_000,
+    ]
+    assert body["bars"][0]["open_price"] == "2000.00"
+
+    call = repo.bar_calls[0]
+    assert call["broker"] == "mt5"
+    assert call["symbol"] == "XAUUSD"
+    assert call["timeframe"] is Timeframe.M5
+    assert call["limit"] == 100
+    assert call["start_utc"] == datetime(2026, 12, 24, 9, 0, tzinfo=UTC)
+    assert call["end_utc"] == datetime(2026, 12, 24, 11, 0, tzinfo=UTC)
+
+
+def test_bars_endpoint_rejects_unknown_symbol_bad_range_and_naive_times(tmp_path: Path) -> None:
+    repo = _FakeRepository()
+    client = TestClient(create_app(bronze_dir=tmp_path, settings=_settings(), mt5_repository=repo))
+
+    assert (
+        client.get("/api/v1/bars", params={"symbol": "US30", "timeframe": "M5"}).status_code == 404
+    )
+    assert (
+        client.get("/api/v1/bars", params={"symbol": "XAUUSD", "timeframe": "BAD"}).status_code
+        == 422
+    )
+    assert (
+        client.get(
+            "/api/v1/bars",
+            params={"symbol": "XAUUSD", "timeframe": "M5", "start": "2026-12-24T09:00:00"},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.get(
+            "/api/v1/bars",
+            params={
+                "symbol": "XAUUSD",
+                "timeframe": "M5",
+                "start": "2026-12-24T10:00:00Z",
+                "end": "2026-12-24T09:00:00Z",
+            },
+        ).status_code
+        == 400
+    )
+    assert repo.bar_calls == []
+
+
+def test_bar_history_query_builds_optional_time_filters() -> None:
+    sql, params = build_bar_history_query(
+        broker="mt5",
+        symbol="XAUUSD",
+        timeframe=Timeframe.M5,
+        limit=50,
+        start_utc=datetime(2026, 12, 24, 9, 0, tzinfo=UTC),
+        end_utc=datetime(2026, 12, 24, 11, 0, tzinfo=UTC),
+    )
+
+    assert "FROM candle_gold" in sql
+    assert "open_time_utc >= %s" in sql
+    assert "open_time_utc < %s" in sql
+    assert "ORDER BY open_time_utc DESC LIMIT %s" in sql
+    assert params == [
+        "mt5",
+        "XAUUSD",
+        "M5",
+        datetime(2026, 12, 24, 9, 0, tzinfo=UTC),
+        datetime(2026, 12, 24, 11, 0, tzinfo=UTC),
+        50,
+    ]
+
+
+class _FakeCursor:
+    def __init__(self, rows) -> None:
+        self.rows = rows
+
+    async def fetchall(self):
+        return self.rows
+
+
+class _FakeConn:
+    def __init__(self, rows) -> None:
+        self.rows = rows
+        self.calls: list[tuple[str, list]] = []
+
+    async def execute(self, sql, params):
+        self.calls.append((sql, params))
+        return _FakeCursor(self.rows)
+
+
+@pytest.mark.asyncio
+async def test_timescale_repository_maps_rows_and_returns_ascending_bars() -> None:
+    later_row = (
+        "mt5",
+        "XAUUSD",
+        "M5",
+        1_700_000_300_000,
+        datetime(2023, 11, 14, 22, 18, 20, tzinfo=UTC),
+        1_700_000_600_000,
+        datetime(2023, 11, 14, 22, 23, 20, tzinfo=UTC),
+        Decimal("2000.50"),
+        Decimal("2002.00"),
+        Decimal("2000.00"),
+        Decimal("2001.50"),
+        80,
+        Decimal("2.5"),
+        Decimal("25.0"),
+        True,
+        datetime(2026, 12, 24, 10, 6, tzinfo=UTC),
+    )
+    early_row = (
+        "mt5",
+        "XAUUSD",
+        "M5",
+        1_700_000_000_000,
+        datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC),
+        1_700_000_300_000,
+        datetime(2023, 11, 14, 22, 18, 20, tzinfo=UTC),
+        Decimal("2000.00"),
+        Decimal("2001.00"),
+        Decimal("1999.50"),
+        Decimal("2000.50"),
+        120,
+        Decimal("4.0"),
+        Decimal("20.0"),
+        True,
+        datetime(2026, 12, 24, 10, 1, tzinfo=UTC),
+    )
+    conn = _FakeConn([later_row, early_row])
+    repo = TimescaleMt5Repository("postgresql://unused", conn=conn)
+
+    bars = await repo.fetch_bars(
+        broker="mt5",
+        symbol="XAUUSD",
+        timeframe=Timeframe.M5,
+        limit=2,
+    )
+
+    assert [b.open_time_ms for b in bars] == [1_700_000_000_000, 1_700_000_300_000]
+    assert bars[0].open_price == Decimal("2000.00")
+    assert bars[0].spread == 20
+    assert len(conn.calls) == 1
+    assert "ORDER BY open_time_utc DESC LIMIT %s" in conn.calls[0][0]
+    assert conn.calls[0][1] == ["mt5", "XAUUSD", "M5", 2]
