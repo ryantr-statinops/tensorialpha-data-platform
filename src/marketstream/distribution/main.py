@@ -9,7 +9,8 @@ from typing import Any
 import uvicorn
 from fastapi import FastAPI
 
-from marketstream.config import load_settings
+from marketstream.config import Settings, load_settings
+from marketstream.distribution.mt5_api import create_mt5_api_router
 from marketstream.distribution.parquet_api import create_parquet_router
 from marketstream.distribution.ws_gateway import (
     DeltaBroadcaster,
@@ -24,11 +25,14 @@ def create_app(
     bronze_dir: Path,
     broadcaster: DeltaBroadcaster | None = None,
     lifespan: Any = None,
+    settings: Settings | None = None,
 ) -> FastAPI:
-    """Assemble the FastAPI app with WS delta streaming and Parquet range serving."""
+    """Assemble the FastAPI app with BFF REST API, WS streaming, and Parquet range serving."""
     active_broadcaster = broadcaster or DeltaBroadcaster()
+    active_settings = settings or Settings()
     app = FastAPI(title="MarketStream Distribution Gateway", version="0.1.0", lifespan=lifespan)
     app.include_router(create_parquet_router(bronze_dir))
+    app.include_router(create_mt5_api_router(active_settings))
     app.include_router(create_ws_router(active_broadcaster))
     return app
 
