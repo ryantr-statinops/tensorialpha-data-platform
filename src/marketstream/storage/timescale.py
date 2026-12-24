@@ -78,6 +78,10 @@ class TimescaleWriter:
         if self._conn is None:
             raise RuntimeError("TimescaleWriter is not connected")
         ddl = (Path(__file__).with_name("schema.sql")).read_text(encoding="utf-8")
+        migrations_dir = Path(__file__).with_name("migrations")
+        if migrations_dir.exists():
+            for migration in sorted(migrations_dir.glob("*.sql")):
+                ddl += "\n" + migration.read_text(encoding="utf-8")
         await self._conn.execute(ddl)
 
     async def upsert_trade(self, trade: NormalizedTrade) -> None:
