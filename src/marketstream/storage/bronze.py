@@ -23,32 +23,63 @@ BRONZE_SCHEMA = pa.schema(
 )
 
 
+_TIME_PARTITION_FIELDS = ("year", "month", "day", "hour")
+_CONTEXT_PARTITION_FIELDS = ("source", "broker", "symbol", "stream", "stream_type")
+PARTITION_FIELDS = frozenset(_TIME_PARTITION_FIELDS + _CONTEXT_PARTITION_FIELDS)
+
+
 class BronzeParquetWriter:
-    """Writes immutable raw market events to hourly partitioned Parquet files."""
+    """Writes immutable raw market events to partitioned Parquet files."""
 
-    def __init__(self, base_dir: Path) -> None:
+    def __init__(
+        self,
+        base_dir: Path,
+        partition_columns: tuple[str, ...] = _TIME_PARTITION_FIELDS,
+    ) -> None:
+        unknown = [col for col in partition_columns if col not in PARTITION_FIELDS]
+        if unknown:
+            raise ValueError(f"Unsupported Bronze partition columns: {unknown}")
+        if not partition_columns:
+            raise ValueError("partition_columns must not be empty")
         self.base_dir = Path(base_dir)
+        self.partition_columns = tuple(partition_columns)
 
-    def _partition_dir(self, ts_utc: datetime) -> Path:
-        return (
-            self.base_dir
-            / f"year={ts_utc.strftime('%Y')}"
-            / f"month={ts_utc.strftime('%m')}"
-            / f"day={ts_utc.strftime('%d')}"
-            / f"hour={ts_utc.strftime('%H')}"
-        )
+    def _partition_dir(
+        self,
+        ts_utc: datetime,
+        values: dict[str, Any] | None = None,
+    ) -> Path:
+        context = values or {}
+        path = self.base_dir
+        for column in self.partition_columns:
+            if column == "year":
+                value = ts_utc.strftime("%Y")
+            elif column == "month":
+                value = ts_utc.strftime("%m")
+            elif column == "day":
+                value = ts_utc.strftime("%d")
+            elif column == "hour":
+                value = ts_utc.strftime("%H")
+            elif column == "stream":
+                value = context.get("stream", context.get("stream_type", "unknown"))
+            else:
+                value = context.get(column, "unknown")
+            safe_value = str(value).replace("/", "_").replace("\\", "_")
+            path = path / f"{column}={safe_value}"
+        return path
 
     def write_events(
         self,
         envelopes: list[dict[str, Any]],
         partition_time_utc: datetime | None = None,
+        partition_values: dict[str, Any] | None = None,
     ) -> Path:
         """Append a batch of raw envelopes as a new Snappy-compressed Parquet file."""
         if not envelopes:
             raise ValueError("Cannot write empty envelope batch to Bronze")
 
         ts_utc = partition_time_utc or datetime.now(UTC)
-        out_dir = self._partition_dir(ts_utc)
+        out_dir = self._partition_dir(ts_utc, partition_values)
         out_dir.mkdir(parents=True, exist_ok=True)
 
         rows = {
