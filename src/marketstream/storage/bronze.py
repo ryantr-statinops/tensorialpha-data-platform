@@ -130,7 +130,7 @@ class BronzeParquetReader:
         """Read all archived Bronze records in chronological file order."""
         envelopes: list[dict[str, Any]] = []
         for parquet_file in self.list_files():
-            table = pq.read_table(parquet_file)
+            table = pq.ParquetFile(parquet_file).read()
             for row in table.to_pylist():
                 envelopes.append(
                     {
