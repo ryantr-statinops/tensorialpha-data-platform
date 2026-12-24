@@ -3,8 +3,13 @@
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 
+from fastapi.testclient import TestClient
+
+from marketstream.config import Settings
 from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
+from marketstream.distribution.main import create_app
 from marketstream.distribution.schemas import (
     Mt5BarOut,
     Mt5TickOut,
@@ -85,3 +90,32 @@ def test_symbol_summary_schema_lists_timeframes() -> None:
     )
     dumped = response.model_dump(mode="json")
     assert dumped["symbols"][0]["timeframes"] == ["M1", "M5", "H1"]
+
+
+def test_symbols_endpoint_returns_configured_mt5_symbols(tmp_path: Path) -> None:
+    settings = Settings(
+        mt5={
+            "broker": "demobroker",
+            "symbols": ["XAUUSD", "EURUSD"],
+            "timeframes": ["M5", "H1"],
+        }
+    )
+    client = TestClient(create_app(bronze_dir=tmp_path, settings=settings))
+
+    resp = client.get("/api/v1/symbols")
+
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "symbols": [
+            {
+                "symbol": "XAUUSD",
+                "broker": "demobroker",
+                "timeframes": ["M5", "H1"],
+            },
+            {
+                "symbol": "EURUSD",
+                "broker": "demobroker",
+                "timeframes": ["M5", "H1"],
+            },
+        ]
+    }
