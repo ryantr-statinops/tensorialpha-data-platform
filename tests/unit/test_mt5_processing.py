@@ -3,8 +3,8 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from marketstream.contracts.mt5 import TickContract
-from marketstream.processing.mt5_normalizer import normalize_mt5_tick
+from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
+from marketstream.processing.mt5_normalizer import normalize_mt5_bar, normalize_mt5_tick
 
 
 def _tick() -> TickContract:
@@ -37,3 +37,44 @@ def test_normalize_mt5_tick_produces_decimal_spread_and_mid() -> None:
     assert tick.volume == Decimal("1.5")
     assert tick.flags == 6
     assert tick.ingested_at_utc == ingested
+
+
+def _bar() -> BarContract:
+    return BarContract(
+        broker="mt5",
+        symbol="XAUUSD",
+        timeframe=Timeframe.M5,
+        open_time_ms=1_700_000_000_000,
+        close_time_ms=1_700_000_300_000,
+        open_price=Decimal("2000.00"),
+        high_price=Decimal("2001.00"),
+        low_price=Decimal("1999.50"),
+        close_price=Decimal("2000.50"),
+        tick_volume=120,
+        real_volume=Decimal("4.0"),
+        spread=20,
+        is_closed=True,
+        received_at_utc=datetime(2026, 12, 24, 10, 0, tzinfo=UTC),
+    )
+
+
+def test_normalize_mt5_bar_produces_utc_times_and_decimals() -> None:
+    ingested = datetime(2026, 12, 24, 10, 0, 5, tzinfo=UTC)
+    bar = normalize_mt5_bar(_bar(), ingested_at_utc=ingested)
+
+    assert bar.broker == "mt5"
+    assert bar.symbol == "XAUUSD"
+    assert bar.timeframe is Timeframe.M5
+    assert bar.open_time_ms == 1_700_000_000_000
+    assert bar.close_time_ms == 1_700_000_300_000
+    assert bar.open_time_utc == datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC)
+    assert bar.close_time_utc == datetime(2023, 11, 14, 22, 18, 20, tzinfo=UTC)
+    assert bar.open_price == Decimal("2000.00")
+    assert bar.high_price == Decimal("2001.00")
+    assert bar.low_price == Decimal("1999.50")
+    assert bar.close_price == Decimal("2000.50")
+    assert bar.tick_volume == 120
+    assert bar.real_volume == Decimal("4.0")
+    assert bar.spread == 20
+    assert bar.is_closed is True
+    assert bar.ingested_at_utc == ingested
