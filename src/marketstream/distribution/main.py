@@ -11,6 +11,10 @@ from fastapi import FastAPI
 
 from marketstream.config import Settings, load_settings
 from marketstream.distribution.mt5_api import create_mt5_api_router
+from marketstream.distribution.mt5_queries import (
+    Mt5QueryRepository,
+    TimescaleMt5Repository,
+)
 from marketstream.distribution.parquet_api import create_parquet_router
 from marketstream.distribution.ws_gateway import (
     DeltaBroadcaster,
@@ -26,13 +30,17 @@ def create_app(
     broadcaster: DeltaBroadcaster | None = None,
     lifespan: Any = None,
     settings: Settings | None = None,
+    mt5_repository: Mt5QueryRepository | None = None,
 ) -> FastAPI:
     """Assemble the FastAPI app with BFF REST API, WS streaming, and Parquet range serving."""
     active_broadcaster = broadcaster or DeltaBroadcaster()
     active_settings = settings or Settings()
+    active_repository = mt5_repository or TimescaleMt5Repository(
+        active_settings.storage.timescaledb_dsn
+    )
     app = FastAPI(title="MarketStream Distribution Gateway", version="0.1.0", lifespan=lifespan)
     app.include_router(create_parquet_router(bronze_dir))
-    app.include_router(create_mt5_api_router(active_settings))
+    app.include_router(create_mt5_api_router(active_settings, active_repository))
     app.include_router(create_ws_router(active_broadcaster))
     return app
 
@@ -75,6 +83,7 @@ async def run_distribution(config_path: Path | None = None) -> None:
         bronze_dir=settings.storage.bronze_dir,
         broadcaster=broadcaster,
         lifespan=lifespan,
+        settings=settings,
     )
     host = os.getenv("MARKETSTREAM_DISTRIBUTION_HOST", "0.0.0.0")
     port = int(os.getenv("MARKETSTREAM_DISTRIBUTION_PORT", "8080"))
