@@ -55,4 +55,33 @@ def test_cli_parser_requires_valid_date_and_timezone_aware_input() -> None:
         ["backfill", "--start", "2026-12-01T00:00:00", "--end", "2026-12-01T01:00:00"]
     )
     assert args.start.tzinfo is UTC
+
+
+@pytest.mark.unit
+def test_cli_backfill_mt5_parser_parses_args() -> None:
+    parser = build_parser()
+    args = parser.parse_args(
+        [
+            "backfill-mt5",
+            "--symbol",
+            "xauusd",
+            "--stream",
+            "bars",
+            "--timeframe",
+            "m5",
+            "--start",
+            "2026-12-01T00:00:00Z",
+            "--end",
+            "2026-12-01T01:00:00Z",
+            "--chunk-limit",
+            "500",
+        ]
+    )
+    assert args.command == "backfill-mt5"
+    assert args.symbol == "xauusd"
+    assert args.stream == "bars"
+    assert args.timeframe == "m5"
+    assert args.chunk_limit == 500
+    assert args.start.tzinfo is not None
+    assert args.end.tzinfo is not None
     assert args.end.tzinfo is UTC
