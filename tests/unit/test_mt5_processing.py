@@ -3,8 +3,16 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
+import pytest
+
 from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
-from marketstream.processing.mt5_normalizer import normalize_mt5_bar, normalize_mt5_tick
+from marketstream.processing.mt5_normalizer import (
+    NormalizedMt5Bar,
+    NormalizedMt5Tick,
+    normalize_mt5_bar,
+    normalize_mt5_tick,
+)
+from marketstream.processing.mt5_processor import Mt5EventProcessor
 
 
 def _tick() -> TickContract:
@@ -78,3 +86,85 @@ def test_normalize_mt5_bar_produces_utc_times_and_decimals() -> None:
     assert bar.spread == 20
     assert bar.is_closed is True
     assert bar.ingested_at_utc == ingested
+
+
+class _FakeBronze:
+    def __init__(self) -> None:
+        self.envelopes: list[dict] = []
+
+    def write_mt5_envelope(self, envelope: dict) -> None:
+        self.envelopes.append(envelope)
+        return None
+
+
+class _FakeTimescale:
+    def __init__(self) -> None:
+        self.ticks: list[NormalizedMt5Tick] = []
+        self.bars: list[NormalizedMt5Bar] = []
+
+    async def upsert_mt5_tick(self, tick: NormalizedMt5Tick) -> None:
+        self.ticks.append(tick)
+
+    async def upsert_mt5_bar(self, bar: NormalizedMt5Bar) -> None:
+        self.bars.append(bar)
+
+
+@pytest.mark.asyncio
+async def test_mt5_event_processor_routes_tick_and_bar() -> None:
+    bronze = _FakeBronze()
+    timescale = _FakeTimescale()
+    processor = Mt5EventProcessor(bronze=bronze, timescale=timescale)
+    ingested = datetime(2026, 12, 24, 10, 0, 5, tzinfo=UTC)
+
+    tick_result = await processor.process_envelope(
+        {
+            "stream_type": "tick",
+            "payload": {
+                "broker": "mt5",
+                "symbol": "XAUUSD",
+                "time_msc": 1_700_000_000_000,
+                "bid": "2000.10",
+                "ask": "2000.30",
+                "received_at_utc": ingested.isoformat(),
+            },
+        },
+        ingested_at_utc=ingested,
+    )
+    bar_result = await processor.process_envelope(
+        {
+            "stream_type": "bar",
+            "payload": {
+                "broker": "mt5",
+                "symbol": "EURUSD",
+                "timeframe": "M5",
+                "open_time_ms": 1_700_000_000_000,
+                "close_time_ms": 1_700_000_300_000,
+                "open_price": "1.10000",
+                "high_price": "1.10100",
+                "low_price": "1.09900",
+                "close_price": "1.10050",
+                "tick_volume": 10,
+                "received_at_utc": ingested.isoformat(),
+            },
+        },
+        ingested_at_utc=ingested,
+    )
+
+    assert isinstance(tick_result, NormalizedMt5Tick)
+    assert isinstance(bar_result, NormalizedMt5Bar)
+    assert len(bronze.envelopes) == 2
+    assert [t.symbol for t in timescale.ticks] == ["XAUUSD"]
+    assert [(b.symbol, b.timeframe) for b in timescale.bars] == [("EURUSD", Timeframe.M5)]
+
+
+@pytest.mark.asyncio
+async def test_mt5_event_processor_drops_invalid_envelope() -> None:
+    bronze = _FakeBronze()
+    timescale = _FakeTimescale()
+    processor = Mt5EventProcessor(bronze=bronze, timescale=timescale)
+
+    result = await processor.process_envelope({"stream_type": "tick", "payload": {}})
+
+    assert result is None
+    assert bronze.envelopes == []
+    assert timescale.ticks == []
