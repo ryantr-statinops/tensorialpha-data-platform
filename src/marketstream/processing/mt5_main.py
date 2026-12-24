@@ -13,7 +13,7 @@ from marketstream.observability.logging import configure_logging, get_logger
 from marketstream.observability.metrics import MarketStreamMetrics, start_metrics_server
 from marketstream.processing.mt5_normalizer import NormalizedMt5Bar, NormalizedMt5Tick
 from marketstream.processing.mt5_processor import Mt5EventProcessor
-from marketstream.storage.bronze import BronzeParquetWriter
+from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
 from marketstream.storage.timescale import TimescaleWriter
 from marketstream.transport.topics import mt5_topics_for_symbols
 
@@ -35,7 +35,9 @@ async def run_mt5_processor(
     metrics = MarketStreamMetrics()
     start_metrics_server(settings.observability.metrics_port, metrics.registry)
 
-    bronze = BronzeParquetWriter(settings.storage.bronze_dir)
+    bronze = BronzeParquetWriter(
+        settings.storage.bronze_dir, partition_columns=MT5_PARTITION_COLUMNS
+    )
     timescale = TimescaleWriter(settings.storage.timescaledb_dsn)
     await timescale.connect()
     await timescale.ensure_schema()
