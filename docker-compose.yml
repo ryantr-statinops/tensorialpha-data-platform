@@ -89,6 +89,37 @@ services:
       timescaledb:
         condition: service_healthy
 
+  mt5-connector:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.mt5-connector
+    container_name: marketstream-mt5-connector
+    environment:
+      MARKETSTREAM_MT5__ENABLED: "true"
+      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8002
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  processor-mt5:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.processor-mt5
+    container_name: marketstream-processor-mt5
+    environment:
+      MARKETSTREAM_MT5__ENABLED: "true"
+      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
+      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8001
+    volumes:
+      - ./data/bronze:/app/data/bronze
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+
   dashboard:
     build:
       context: .
