@@ -9,12 +9,25 @@ from typing import Any, Protocol
 import psycopg
 
 from marketstream.contracts.mt5 import Timeframe
-from marketstream.processing.mt5_normalizer import NormalizedMt5Bar
+from marketstream.processing.mt5_normalizer import NormalizedMt5Bar, NormalizedMt5Tick
 
 _BAR_COLUMNS = """
     broker, symbol, timeframe, open_time_ms, open_time_utc,
     close_time_ms, close_time_utc, open_price, high_price, low_price,
     close_price, tick_volume, real_volume, spread, is_closed, ingested_at_utc
+"""
+
+_TICK_COLUMNS = """
+    broker, symbol, time_msc, time_utc, bid, ask, spread,
+    mid, last, volume, flags, ingested_at_utc
+"""
+
+LATEST_TICK_SQL = f"""
+SELECT {_TICK_COLUMNS}
+FROM tick_silver
+WHERE broker = %s AND symbol = %s
+ORDER BY time_utc DESC, time_msc DESC
+LIMIT 1
 """
 
 
@@ -29,6 +42,15 @@ class Mt5QueryRepository(Protocol):
         start_utc: datetime | None = None,
         end_utc: datetime | None = None,
     ) -> list[NormalizedMt5Bar]: ...
+
+    async def fetch_latest_tick(
+        self,
+        *,
+        broker: str,
+        symbol: str,
+    ) -> NormalizedMt5Tick | None: ...
+
+    async def ping(self) -> bool: ...
 
 
 def build_bar_history_query(
@@ -85,6 +107,23 @@ def _row_to_bar(row: tuple[Any, ...]) -> NormalizedMt5Bar:
     )
 
 
+def _row_to_tick(row: tuple[Any, ...]) -> NormalizedMt5Tick:
+    return NormalizedMt5Tick(
+        broker=str(row[0]),
+        symbol=str(row[1]),
+        time_msc=int(row[2]),
+        time_utc=row[3],
+        bid=_decimal(row[4]),
+        ask=_decimal(row[5]),
+        spread=_decimal(row[6]),
+        mid=_decimal(row[7]),
+        last=_decimal(row[8]),
+        volume=_decimal(row[9]),
+        flags=int(row[10]),
+        ingested_at_utc=row[11],
+    )
+
+
 class TimescaleMt5Repository:
     """PostgreSQL/TimescaleDB repository for MT5 Gold bars."""
 
@@ -127,3 +166,21 @@ class TimescaleMt5Repository:
         bars = [_row_to_bar(tuple(row)) for row in rows]
         bars.reverse()
         return bars
+
+    async def fetch_latest_tick(
+        self,
+        *,
+        broker: str,
+        symbol: str,
+    ) -> NormalizedMt5Tick | None:
+        async with self._connection() as conn:
+            cursor = await conn.execute(LATEST_TICK_SQL, [broker, symbol])
+            row = await cursor.fetchone()
+        if row is None:
+            return None
+        return _row_to_tick(tuple(row))
+
+    async def ping(self) -> bool:
+        async with self._connection() as conn:
+            await conn.execute("SELECT 1")
+        return True
