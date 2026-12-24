@@ -18,11 +18,11 @@ from marketstream.distribution.mt5_queries import (
 from marketstream.distribution.parquet_api import create_parquet_router
 from marketstream.distribution.ws_gateway import (
     DeltaBroadcaster,
+    Mt5GatewayConsumer,
     create_ws_router,
-    extract_delta_message,
 )
 from marketstream.observability.logging import configure_logging, get_logger
-from marketstream.transport.consumer import RedpandaConsumer
+from marketstream.transport.topics import mt5_topics_for_symbols
 
 
 def create_app(
@@ -52,24 +52,17 @@ async def run_distribution(config_path: Path | None = None) -> None:
     logger = get_logger(__name__)
     broadcaster = DeltaBroadcaster()
 
-    topics = [
-        settings.redpanda.topics.trades,
-        settings.redpanda.topics.depth_diffs,
-    ]
-    consumer = RedpandaConsumer(
+    topics = mt5_topics_for_symbols(settings.mt5, settings.mt5.symbols)
+    consumer = Mt5GatewayConsumer(
         bootstrap_servers=settings.redpanda.bootstrap_servers,
         topics=topics,
-        group_id="marketstream-distribution",
+        broadcaster=broadcaster,
     )
-
-    async def on_message(topic: str, envelope: dict[str, Any]) -> None:
-        delta = extract_delta_message(topic, envelope)
-        await broadcaster.broadcast(delta)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         await consumer.start()
-        task = asyncio.create_task(consumer.consume_loop(on_message))
+        task = asyncio.create_task(consumer.run())
         logger.info("distribution_gateway_started", topics=topics)
         try:
             yield
