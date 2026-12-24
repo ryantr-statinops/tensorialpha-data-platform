@@ -12,6 +12,7 @@ from marketstream.config import Settings
 from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
 from marketstream.distribution.main import create_app
 from marketstream.distribution.mt5_queries import (
+    LATEST_TICK_SQL,
     TimescaleMt5Repository,
     build_bar_history_query,
 )
@@ -348,3 +349,80 @@ async def test_timescale_repository_maps_rows_and_returns_ascending_bars() -> No
     assert len(conn.calls) == 1
     assert "ORDER BY open_time_utc DESC LIMIT %s" in conn.calls[0][0]
     assert conn.calls[0][1] == ["mt5", "XAUUSD", "M5", 2]
+
+
+def test_latest_tick_endpoint_returns_tick_and_404_when_missing(tmp_path: Path) -> None:
+    normalized = normalize_mt5_tick(
+        _contract_tick(), ingested_at_utc=datetime(2026, 12, 24, 10, 0, 1, tzinfo=UTC)
+    )
+    repo = _FakeRepository(tick=normalized)
+    client = TestClient(create_app(bronze_dir=tmp_path, settings=_settings(), mt5_repository=repo))
+
+    resp = client.get("/api/v1/ticks/latest", params={"symbol": "xauusd"})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["broker"] == "mt5"
+    assert body["symbol"] == "XAUUSD"
+    assert body["tick"]["time_msc"] == 1_700_000_000_000
+    assert body["tick"]["bid"] == "2000.10"
+    assert body["tick"]["ask"] == "2000.30"
+    assert repo.tick_calls == [{"broker": "mt5", "symbol": "XAUUSD"}]
+
+    repo.tick = None
+    missing = client.get("/api/v1/ticks/latest", params={"symbol": "XAUUSD"})
+    assert missing.status_code == 404
+    assert client.get("/api/v1/ticks/latest", params={"symbol": "US30"}).status_code == 404
+
+
+class _FakeOneCursor:
+    def __init__(self, row) -> None:
+        self.row = row
+
+    async def fetchone(self):
+        return self.row
+
+
+class _FakeOneConn:
+    def __init__(self, row) -> None:
+        self.row = row
+        self.calls: list[tuple[str, list]] = []
+
+    async def execute(self, sql, params=None):
+        self.calls.append((sql, params))
+        return _FakeOneCursor(self.row)
+
+
+@pytest.mark.asyncio
+async def test_timescale_repository_fetches_latest_tick_and_ping() -> None:
+    row = (
+        "mt5",
+        "XAUUSD",
+        1_700_000_000_000,
+        datetime(2023, 11, 14, 22, 13, 20, tzinfo=UTC),
+        Decimal("2000.10"),
+        Decimal("2000.30"),
+        Decimal("0.20"),
+        Decimal("2000.20"),
+        Decimal("2000.20"),
+        Decimal("1.5"),
+        6,
+        datetime(2026, 12, 24, 10, 0, 1, tzinfo=UTC),
+    )
+    conn = _FakeOneConn(row)
+    repo = TimescaleMt5Repository("postgresql://unused", conn=conn)
+
+    tick = await repo.fetch_latest_tick(broker="mt5", symbol="XAUUSD")
+
+    assert tick is not None
+    assert tick.symbol == "XAUUSD"
+    assert tick.bid == Decimal("2000.10")
+    assert tick.spread == Decimal("0.20")
+    assert tick.mid == Decimal("2000.20")
+    assert conn.calls[0][0] == LATEST_TICK_SQL
+    assert conn.calls[0][1] == ["mt5", "XAUUSD"]
+    assert await repo.ping() is True
+    assert conn.calls[1][0] == "SELECT 1"
+
+    conn.row = None
+    assert await repo.fetch_latest_tick(broker="mt5", symbol="XAUUSD") is None
