@@ -128,9 +128,10 @@ def test_symbols_endpoint_returns_configured_mt5_symbols(tmp_path: Path) -> None
 
 
 class _FakeRepository:
-    def __init__(self, bars=None, tick=None) -> None:
+    def __init__(self, bars=None, tick=None, ping_result: bool = True) -> None:
         self.bars = bars or []
         self.tick = tick
+        self.ping_result = ping_result
         self.bar_calls: list[dict] = []
         self.tick_calls: list[dict] = []
 
@@ -143,7 +144,7 @@ class _FakeRepository:
         return self.tick
 
     async def ping(self) -> bool:
-        return True
+        return self.ping_result
 
 
 def _normalized_bars():
@@ -426,3 +427,25 @@ async def test_timescale_repository_fetches_latest_tick_and_ping() -> None:
 
     conn.row = None
     assert await repo.fetch_latest_tick(broker="mt5", symbol="XAUUSD") is None
+
+
+def test_status_endpoint_reports_healthy_and_degraded_database(tmp_path: Path) -> None:
+    repo = _FakeRepository(ping_result=True)
+    client = TestClient(create_app(bronze_dir=tmp_path, settings=_settings(), mt5_repository=repo))
+
+    healthy = client.get("/api/v1/status")
+    assert healthy.status_code == 200
+    body = healthy.json()
+    assert body["status"] == "ok"
+    assert body["service"] == "marketstream-distribution"
+    assert body["database"] == "ok"
+    assert body["broker"] == "mt5"
+    assert body["symbols"] == ["XAUUSD"]
+    assert body["timeframes"] == ["M1", "M5"]
+    assert datetime.fromisoformat(body["server_time_utc"]).tzinfo is not None
+
+    repo.ping_result = False
+    degraded = client.get("/api/v1/status")
+    assert degraded.status_code == 200
+    assert degraded.json()["status"] == "degraded"
+    assert degraded.json()["database"] == "unavailable"

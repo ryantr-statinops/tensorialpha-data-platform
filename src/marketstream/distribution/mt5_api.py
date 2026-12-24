@@ -13,6 +13,7 @@ from marketstream.distribution.schemas import (
     LatestTickResponse,
     Mt5BarOut,
     Mt5TickOut,
+    StatusResponse,
     SymbolsResponse,
     SymbolSummary,
 )
@@ -114,6 +115,29 @@ def create_mt5_api_router(
             broker=broker,
             symbol=normalized_symbol,
             tick=Mt5TickOut.model_validate(tick),
+        )
+
+    @router.get("/status", response_model=StatusResponse)
+    async def get_status() -> StatusResponse:
+        database_status = "ok"
+        overall_status = "ok"
+        try:
+            if repository is None:
+                raise RuntimeError("no repository configured")
+            healthy = await repository.ping()
+            if not healthy:
+                raise RuntimeError("ping returned false")
+        except Exception:
+            database_status = "unavailable"
+            overall_status = "degraded"
+        return StatusResponse(
+            status=overall_status,
+            service="marketstream-distribution",
+            broker=broker,
+            symbols=configured_symbols,
+            timeframes=configured_timeframes,
+            database=database_status,
+            server_time_utc=datetime.now(UTC),
         )
 
     return router
