@@ -77,6 +77,14 @@ uv run marketstream-jobs backfill \
   --symbol BTCUSDT \
   --start 2026-12-20T00:00:00+00:00 \
   --end 2026-12-20T02:00:00+00:00
+
+# MT5 history backfill (bars or ticks) via mt5linux RPC
+uv run marketstream-jobs backfill-mt5 \
+  --symbol XAUUSD \
+  --stream bars \
+  --timeframe M5 \
+  --start 2026-12-20T00:00:00+00:00 \
+  --end 2026-12-20T02:00:00+00:00
 ```
 
 ---
