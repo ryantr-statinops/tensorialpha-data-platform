@@ -10,7 +10,9 @@ from marketstream.contracts.mt5 import Timeframe
 from marketstream.distribution.mt5_queries import Mt5QueryRepository
 from marketstream.distribution.schemas import (
     BarsResponse,
+    LatestTickResponse,
     Mt5BarOut,
+    Mt5TickOut,
     SymbolsResponse,
     SymbolSummary,
 )
@@ -89,6 +91,29 @@ def create_mt5_api_router(
             symbol=normalized_symbol,
             timeframe=timeframe,
             bars=[Mt5BarOut.model_validate(bar) for bar in bars],
+        )
+
+    @router.get("/ticks/latest", response_model=LatestTickResponse)
+    async def get_latest_tick(
+        symbol: Annotated[str, Query(min_length=1, max_length=32)],
+    ) -> LatestTickResponse:
+        normalized_symbol = _require_symbol(symbol)
+        repo = _require_repository()
+        try:
+            tick = await repo.fetch_latest_tick(broker=broker, symbol=normalized_symbol)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="MT5 tick query failed") from exc
+        if tick is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No ticks found for MT5 symbol: {normalized_symbol}",
+            )
+        return LatestTickResponse(
+            broker=broker,
+            symbol=normalized_symbol,
+            tick=Mt5TickOut.model_validate(tick),
         )
 
     return router
