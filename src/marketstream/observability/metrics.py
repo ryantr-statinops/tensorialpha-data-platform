@@ -33,18 +33,6 @@ class MarketStreamMetrics:
             labelnames=("service", "symbol", "stream_type"),
             registry=self.registry,
         )
-        self.orderbook_sequence_gaps_total = Counter(
-            "orderbook_sequence_gaps_total",
-            "Total number of L2 order book sequence gaps detected",
-            labelnames=("symbol",),
-            registry=self.registry,
-        )
-        self.websocket_reconnects_total = Counter(
-            "websocket_reconnects_total",
-            "Total number of WebSocket reconnection attempts",
-            labelnames=("symbol", "reason"),
-            registry=self.registry,
-        )
         self.mt5_ticks_polled_total = Counter(
             "mt5_ticks_polled_total",
             "Total MT5 ticks emitted by the connector tick poller",
