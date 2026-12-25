@@ -95,7 +95,103 @@ flowchart LR
 
 ## 3. Sequence diagrams
 
-*(Điền ở commit A3)*
+### 3.1. Bootstrap lần đầu (đăng nhập broker)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant D as Docker Compose
+    participant T as mt5-terminal (Wine)
+    participant U as Người dùng (noVNC)
+    participant C as mt5-connector
+    participant RP as Redpanda
+
+    D->>T: up -d (healthcheck TCP :18812)
+    activate T
+    T-->>D: unhealthy (RPC chưa sẵn sàng)
+    Note over T: Xvfb + x11vnc + mt5server.exe khởi động
+    T-->>D: healthy
+    D->>C: start (đã chờ condition: service_healthy)
+    activate C
+    C->>T: mt5.initialize(host=mt5-terminal, port=18812)
+    T-->>C: thất bại (terminal chưa đăng nhập broker)
+    Note over C: retry vô hạn · log "initialize failed" ·<br/>counter mt5_poll_errors_total{error_type=Mt5ConnectionError}
+    U->>T: http://127.0.0.1:6081 → File → Login to Trade Account
+    Note over T: volume mt5_wine_prefix giữ đăng nhập qua restart
+    C->>T: mt5.initialize(...) — thử lại thành công
+    T-->>C: OK (terminal_info trả về)
+    C->>T: copy_ticks_from / copy_rates_from (mỗi poll_interval_sec)
+    T-->>C: raw ticks / bars
+    C->>RP: publish envelope market.{symbol}.ticks|bars
+    deactivate C
+    deactivate T
+```
+
+**Autologin (tùy chọn):** đặt `MT5_LOGIN`/`MT5_PASSWORD`/`MT5_SERVER` trong `.env` để terminal tự đăng nhập khi khởi động; nếu trống, bước 8–9 là đăng nhập thủ công bắt buộc trước khi connector nhận được dữ liệu.
+
+### 3.2. Vòng poll tick
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as mt5-terminal (RPC)
+    participant P as Mt5TickPoller
+    participant M as mt5_mapper
+    participant PUB as Mt5EnvelopePublisher
+    participant RP as Redpanda
+
+    loop mỗi tick_poll_interval_sec (mặc định 0.5s)
+        P->>P: cursor = last time_msc đã phát (UTC)
+        P->>T: fetch_ticks(symbol, start=cursor_broker_wall, count=batch_size)
+        T-->>P: list[RawTick] (sắp xếp theo time_msc)
+        loop mỗi RawTick
+            P->>P: dedupe (time_msc, bid, ask) tại cursor
+            P->>M: map_tick(raw, broker_timezone)
+            M-->>P: TickContract (UTC, Decimal)
+            P->>P: emit nếu mới · counter mt5_ticks_polled_total
+            P->>P: mt5_last_tick_age_seconds.set(age)
+            P->>PUB: on_contract(contract)
+            PUB->>PUB: envelope_for_contract (event_id, ingested_at_utc…)
+            PUB->>RP: send_message(topic=market.{sym}.ticks, key=symbol)
+        end
+    end
+```
+
+**Bất biến:** tick chỉ được phát **đúng một lần** — cursor là `time_msc` UTC cuối cùng; tick cùng millisecond dedupe theo `(bid, ask)` nên cửa sổ fetch chồng lấn không gây trùng.
+
+### 3.3. Vòng poll bar
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant T as mt5-terminal (RPC)
+    participant P as Mt5BarPoller
+    participant M as mt5_mapper
+    participant PUB as Mt5EnvelopePublisher
+    participant RP as Redpanda
+
+    loop mỗi bar_poll_interval_sec (mặc định 5s)
+        loop mỗi cặp (symbol, timeframe)
+            P->>T: fetch_bars(symbol, tf, start=open_time_cursor, count)
+            T-->>P: list[RawBar]
+            loop mỗi RawBar (theo thứ tự time)
+                P->>M: map_bar(raw, tf) → close_time_ms suy ra theo tf (MN1 = cuối tháng)
+                M-->>P: BarContract
+                alt close_time_ms > now
+                    P->>P: bỏ qua (bar chưa đóng — KHÔNG phát bar partial)
+                else open_time_ms <= cursor
+                    P->>P: bỏ qua (đã phát rồi)
+                else
+                    P->>PUB: on_contract(contract) · counter mt5_bars_polled_total
+                    PUB->>RP: send_message(topic=market.{sym}.bars, key=symbol)
+                    P->>P: cursor = open_time_ms
+                end
+            end
+        end
+    end
+```
+
+**Bất biến:** chỉ bar **đã đóng** mới được phát, mỗi `(symbol, timeframe, open_time_ms)` đúng một lần; bar cuối phiên bị broker điều chỉnh sẽ được vá lại ở Gold qua `DO UPDATE` khi backfill chạy lại (xem [07 · Data Model](07-mt5-data-model.md#6-idempotency-semantics)).
 
 ## 4. Port topology
 
