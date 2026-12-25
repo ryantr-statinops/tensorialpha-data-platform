@@ -16,12 +16,12 @@ def _write_bronze(bronze_dir: Path) -> None:
         [
             {
                 "event_id": "evt-1",
-                "source": "binance_spot",
-                "symbol": "BTCUSDT",
+                "source": "mt5",
+                "symbol": "XAUUSD",
                 "stream_type": "trade",
                 "ingested_at_utc": "2026-12-04T00:00:00+00:00",
                 "connection_id": "conn-1",
-                "payload": {"e": "trade", "E": 1000, "p": "95000.00"},
+                "payload": {"e": "tick", "E": 1000, "bid": "2000.10"},
             }
         ],
         partition_time_utc=datetime(2026, 12, 4, 1, 0, tzinfo=UTC),

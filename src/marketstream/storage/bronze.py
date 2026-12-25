@@ -104,8 +104,8 @@ class BronzeParquetWriter:
         for env in envelopes:
             payload = env.get("payload", {})
             rows["event_id"].append(str(env.get("event_id", uuid.uuid4())))
-            rows["source"].append(str(env.get("source", "binance_spot")))
-            rows["symbol"].append(str(env.get("symbol", "BTCUSDT")))
+            rows["source"].append(str(env.get("source", "unknown")))
+            rows["symbol"].append(str(env.get("symbol") or payload.get("symbol", "UNKNOWN")))
             rows["stream_type"].append(str(payload.get("e", env.get("stream_type", "unknown"))))
             rows["event_time_ms"].append(int(payload.get("E", 0)))
             rows["ingested_at_utc"].append(str(env.get("ingested_at_utc", ts_utc.isoformat())))

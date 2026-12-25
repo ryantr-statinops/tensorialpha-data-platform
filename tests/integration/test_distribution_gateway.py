@@ -1,4 +1,4 @@
-"""Integration smoke test for the Thin-Server Distribution Gateway."""
+"""Integration smoke test for the MT5 Distribution Gateway."""
 
 from datetime import UTC, datetime
 from pathlib import Path
@@ -8,25 +8,31 @@ from fastapi.testclient import TestClient
 
 from marketstream.distribution.main import create_app
 from marketstream.distribution.ws_gateway import DeltaBroadcaster
-from marketstream.storage.bronze import BronzeParquetWriter
+from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
+
+_INGESTED = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
 
 
 @pytest.mark.integration
 def test_gateway_smoke_serves_bronze_and_registers_ws_clients(tmp_path: Path) -> None:
-    writer = BronzeParquetWriter(tmp_path)
-    written = writer.write_events(
-        [
-            {
-                "event_id": "evt-smoke-1",
-                "source": "binance_spot",
-                "symbol": "BTCUSDT",
-                "stream_type": "trade",
-                "ingested_at_utc": "2026-12-20T00:00:00+00:00",
-                "connection_id": "conn-1",
-                "payload": {"e": "trade", "E": 1000, "p": "95000.00"},
-            }
-        ],
-        partition_time_utc=datetime(2026, 12, 20, 1, 0, tzinfo=UTC),
+    writer = BronzeParquetWriter(tmp_path, partition_columns=MT5_PARTITION_COLUMNS)
+    written = writer.write_mt5_envelope(
+        {
+            "event_id": "evt-smoke-1",
+            "source": "mt5",
+            "symbol": "XAUUSD",
+            "stream_type": "tick",
+            "ingested_at_utc": _INGESTED.isoformat(),
+            "connection_id": "mt5-connector",
+            "payload": {
+                "broker": "mt5",
+                "symbol": "XAUUSD",
+                "time_msc": 1_700_000_000_000,
+                "bid": "2000.10",
+                "ask": "2000.30",
+                "received_at_utc": _INGESTED.isoformat(),
+            },
+        }
     )
 
     broadcaster = DeltaBroadcaster()
@@ -46,7 +52,7 @@ def test_gateway_smoke_serves_bronze_and_registers_ws_clients(tmp_path: Path) ->
     assert first_bytes.status_code == 206
     assert first_bytes.content == b"PAR1"
 
-    with client.websocket_connect("/ws/stream?streams=trades,depth-diffs") as ws:
+    with client.websocket_connect("/ws/stream?streams=ticks,bars") as ws:
         assert broadcaster.client_count == 1
         ws.send_text("ping")
     assert broadcaster.client_count == 0
