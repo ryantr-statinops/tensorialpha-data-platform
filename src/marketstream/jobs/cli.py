@@ -140,8 +140,8 @@ async def _run_backfill_mt5(args: argparse.Namespace) -> dict[str, Any]:
     writer = TimescaleWriter(dsn)
     await writer.connect()
     source = Mt5RpcClient(
-        host=args.rpc_host or settings.mt5.rpc_host,
-        port=args.rpc_port or settings.mt5.rpc_port,
+        host=args.rpc_host or settings.mt5.terminal_host,
+        port=args.rpc_port or settings.mt5.terminal_port,
         broker_timezone=broker_timezone,
     )
     try:
