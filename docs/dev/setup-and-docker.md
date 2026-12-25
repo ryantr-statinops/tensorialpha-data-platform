@@ -113,13 +113,6 @@ Sau khi `uv sync --extra dev`, lệnh `marketstream-jobs` hỗ trợ các job id
 # Gộp Parquet Bronze theo giờ thành 1 file ngày (UTC)
 uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze
 
-# Quét gap nến 1m trong TimescaleDB và vá bằng Binance REST
-uv run marketstream-jobs backfill \
-  --symbol BTCUSDT \
-  --start 2026-12-20T00:00:00+00:00 \
-  --end 2026-12-20T02:00:00+00:00 \
-  --dsn postgresql://marketstream:marketstream@localhost:5432/marketstream
-
 # Backfill lịch sử MT5 (bars hoặc ticks) qua mt5linux RPC
 uv run marketstream-jobs backfill-mt5 \
   --symbol XAUUSD \
@@ -130,4 +123,4 @@ uv run marketstream-jobs backfill-mt5 \
   --dsn postgresql://marketstream:marketstream@localhost:5432/marketstream
 ```
 
-Có thể truyền `--config configs/settings.yaml` để lấy `bronze_dir`, `rest_url`, `symbol` và `dsn` từ file cấu hình thay vì truyền cờ CLI. Với `backfill-mt5`, CLI dùng `settings.mt5` (`rpc_host/rpc_port/broker_timezone/symbols`) làm mặc định.
+Có thể truyền `--config configs/settings.yaml` để lấy `bronze_dir` và `dsn` từ file cấu hình thay vì truyền cờ CLI. Với `backfill-mt5`, CLI dùng `settings.mt5` (`terminal_host/terminal_port/broker_timezone/symbols`) làm mặc định.

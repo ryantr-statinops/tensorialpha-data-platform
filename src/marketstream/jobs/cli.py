@@ -11,8 +11,6 @@ from typing import Any
 from marketstream.config import load_settings
 from marketstream.contracts.mt5 import Timeframe
 from marketstream.ingestion.mt5_rpc_client import Mt5RpcClient
-from marketstream.ingestion.rest_client import BinanceRestClient
-from marketstream.jobs.backfill import backfill_missing_klines
 from marketstream.jobs.backfill_mt5 import (
     DEFAULT_CHUNK_LIMIT,
     backfill_mt5_bars,
@@ -57,17 +55,6 @@ def build_parser() -> argparse.ArgumentParser:
     compact.add_argument("--remove-sources", action="store_true")
     compact.add_argument("--config", type=Path, default=None)
 
-    backfill = subparsers.add_parser(
-        "backfill",
-        help="Detect and backfill missing 1m klines in TimescaleDB via Binance REST.",
-    )
-    backfill.add_argument("--symbol", default=None)
-    backfill.add_argument("--start", type=_parse_utc_datetime, required=True)
-    backfill.add_argument("--end", type=_parse_utc_datetime, required=True)
-    backfill.add_argument("--interval", default="1m")
-    backfill.add_argument("--dsn", default=None)
-    backfill.add_argument("--config", type=Path, default=None)
-
     backfill_mt5 = subparsers.add_parser(
         "backfill-mt5",
         help="Backfill missing MT5 bars or ticks into TimescaleDB idempotently.",
@@ -101,30 +88,6 @@ def _run_compact(args: argparse.Namespace) -> dict[str, Any]:
         "job": "compact_bronze_day",
         "date": args.date.isoformat(),
         "output": str(output) if output is not None else None,
-    }
-
-
-async def _run_backfill(args: argparse.Namespace) -> dict[str, Any]:
-    settings = load_settings(args.config)
-    dsn = args.dsn or settings.storage.timescaledb_dsn
-    writer = TimescaleWriter(dsn)
-    await writer.connect()
-    try:
-        rest_client = BinanceRestClient(base_url=settings.binance.rest_url)
-        repaired = await backfill_missing_klines(
-            writer=writer,
-            rest_client=rest_client,
-            symbol=args.symbol or settings.app.symbol,
-            start_utc=args.start,
-            end_utc=args.end,
-            interval=args.interval,
-        )
-    finally:
-        await writer.close()
-    return {
-        "job": "backfill_missing_klines",
-        "symbol": (args.symbol or settings.app.symbol).upper(),
-        "repaired": repaired,
     }
 
 
@@ -194,8 +157,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "compact":
         result = _run_compact(args)
-    elif args.command == "backfill":
-        result = asyncio.run(_run_backfill(args))
     else:
         result = asyncio.run(_run_backfill_mt5(args))
     print(json.dumps(result))

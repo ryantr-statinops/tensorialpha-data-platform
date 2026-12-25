@@ -52,7 +52,15 @@ def test_cli_parser_requires_valid_date_and_timezone_aware_input() -> None:
         parser.parse_args(["compact", "--date", "not-a-date"])
 
     args = parser.parse_args(
-        ["backfill", "--start", "2026-12-01T00:00:00", "--end", "2026-12-01T01:00:00"]
+        [
+            "backfill-mt5",
+            "--symbol",
+            "XAUUSD",
+            "--start",
+            "2026-12-01T00:00:00",
+            "--end",
+            "2026-12-01T01:00:00",
+        ]
     )
     assert args.start.tzinfo is UTC
 
