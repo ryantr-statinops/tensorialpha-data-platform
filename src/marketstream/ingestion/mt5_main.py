@@ -145,7 +145,6 @@ async def run_mt5_connector(
 
         owned_producer = RedpandaProducer(
             bootstrap_servers=settings.redpanda.bootstrap_servers,
-            topics=settings.redpanda.topics,
         )
         await owned_producer.start()
         active_publisher = Mt5EnvelopePublisher(owned_producer, settings.mt5)

@@ -1,1 +1,1 @@
-"""Stateful stream processing, normalization, and L2 order book engine (Sprint 3)."""
+"""MT5 stream processing: tick/bar normalization and event routing to storage."""
