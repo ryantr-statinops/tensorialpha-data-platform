@@ -82,3 +82,22 @@ def test_frontend_service_is_opt_in_hook_to_separate_repo() -> None:
     assert frontend["depends_on"]["distribution"]["condition"] == "service_healthy"
     assert "ports" not in frontend  # published only through frontend-proxy
     assert frontend["environment"]["NEXT_PUBLIC_API_BASE_URL"].endswith(":-/api/v1}")
+
+
+def test_frontend_proxy_is_single_loopback_entrypoint_to_bff() -> None:
+    proxy = _compose()["services"]["frontend-proxy"]
+
+    assert proxy["profiles"] == ["frontend"]
+    ports = [str(p) for p in proxy["ports"]]
+    assert ports and all(p.startswith("127.0.0.1:") for p in ports)
+    assert "{FRONTEND_PORT:-3000}" in ports[0]
+    assert proxy["depends_on"]["distribution"]["condition"] == "service_healthy"
+    assert "./deployments/nginx/frontend.conf:/etc/nginx/conf.d/default.conf:ro" in proxy["volumes"]
+
+    conf = (ROOT / "deployments/nginx/frontend.conf").read_text(encoding="utf-8")
+    assert "server distribution:8080" in conf
+    assert "server frontend:3000" in conf
+    assert "location /api/" in conf
+    assert "location /ws/" in conf
+    assert "proxy_set_header Upgrade $http_upgrade" in conf
+    assert 'proxy_set_header Connection "upgrade"' in conf
