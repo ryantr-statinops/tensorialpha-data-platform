@@ -144,6 +144,16 @@ class Mt5Config(BaseModel):
     def bar_topic(self, symbol: str) -> str:
         return self.topic_for(symbol, "bar")
 
+    @property
+    def rpc_host(self) -> str:
+        """Alias for the Wine terminal RPC host (``mt5-terminal`` service)."""
+        return self.terminal_host
+
+    @property
+    def rpc_port(self) -> int:
+        """Alias for the Wine terminal RPC port."""
+        return self.terminal_port
+
 
 class TopicsConfig(BaseModel):
     trades: str = "market.btcusdt.trades"
