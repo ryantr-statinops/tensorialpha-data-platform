@@ -12,25 +12,23 @@ from marketstream.contracts.mt5 import Timeframe
 def test_load_settings_defaults() -> None:
     settings = load_settings(None)
     assert isinstance(settings, Settings)
-    assert settings.app.symbol == "BTCUSDT"
-    assert settings.redpanda.topics.trades == "market.btcusdt.trades"
-    assert settings.redpanda.topics.klines == "market.btcusdt.klines"
-    assert settings.redpanda.topics.depth_diffs == "market.btcusdt.depth-diffs"
+    assert settings.app.name == "marketstream"
+    assert settings.redpanda.bootstrap_servers == "localhost:19092"
 
 
 def test_load_settings_from_example_yaml(example_config_path: Path) -> None:
     settings = load_settings(example_config_path)
     assert settings.app.name == "marketstream"
-    assert settings.binance.depth_snapshot_limit == 1000
+    assert settings.mt5.enabled is True
     assert settings.storage.bronze_dir == Path("data/bronze")
     assert settings.observability.metrics_port == 8000
 
 
 @pytest.mark.unit
-def test_mt5_defaults_are_local_and_disabled() -> None:
+def test_mt5_defaults_are_local_and_enabled() -> None:
     settings = load_settings(None)
 
-    assert settings.mt5.enabled is False
+    assert settings.mt5.enabled is True
     assert settings.mt5.terminal_host == "mt5-terminal"
     assert settings.mt5.terminal_port == 18812
     assert settings.mt5.symbols == ["XAUUSD", "EURUSD"]

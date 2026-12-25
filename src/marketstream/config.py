@@ -47,30 +47,13 @@ def _normalize_timeframes(value: Any) -> Any:
 
 class AppConfig(BaseModel):
     name: str = "marketstream"
-    symbol: str = "BTCUSDT"
     environment: str = "local"
-
-
-class BinanceConfig(BaseModel):
-    ws_url: str = "wss://stream.binance.com:9443/ws"
-    rest_url: str = "https://api.binance.com/api/v3"
-    streams: list[str] = Field(
-        default_factory=lambda: [
-            "btcusdt@trade",
-            "btcusdt@kline_1m",
-            "btcusdt@depth@100ms",
-        ]
-    )
-    depth_snapshot_limit: int = 1000
-    heartbeat_interval_sec: int = 30
-    reconnect_base_sec: float = 1.0
-    reconnect_max_sec: float = 60.0
 
 
 class Mt5Config(BaseModel):
     """MetaTrader 5 connector configuration (local-host Wine terminal)."""
 
-    enabled: bool = False
+    enabled: bool = True
     terminal_host: str = "mt5-terminal"
     terminal_port: int = Field(default=18812, gt=0, le=65535)
     broker: str = Field(default="mt5", min_length=1)
@@ -155,15 +138,8 @@ class Mt5Config(BaseModel):
         return self.terminal_port
 
 
-class TopicsConfig(BaseModel):
-    trades: str = "market.btcusdt.trades"
-    klines: str = "market.btcusdt.klines"
-    depth_diffs: str = "market.btcusdt.depth-diffs"
-
-
 class RedpandaConfig(BaseModel):
     bootstrap_servers: str = "localhost:19092"
-    topics: TopicsConfig = Field(default_factory=TopicsConfig)
 
 
 class StorageConfig(BaseModel):
@@ -186,7 +162,6 @@ class Settings(BaseSettings):
     )
 
     app: AppConfig = Field(default_factory=AppConfig)
-    binance: BinanceConfig = Field(default_factory=BinanceConfig)
     mt5: Mt5Config = Field(default_factory=Mt5Config)
     redpanda: RedpandaConfig = Field(default_factory=RedpandaConfig)
     storage: StorageConfig = Field(default_factory=StorageConfig)
