@@ -72,3 +72,13 @@ def test_debug_override_binds_all_dev_ports_to_loopback() -> None:
         assert ports, name
         assert all(p.startswith("127.0.0.1:") for p in ports), name
         assert any(p.rsplit(":", 1)[-1] == target_port for p in ports), name
+
+
+def test_frontend_service_is_opt_in_hook_to_separate_repo() -> None:
+    frontend = _compose()["services"]["frontend"]
+
+    assert frontend["profiles"] == ["frontend"]
+    assert frontend["build"]["context"] == "${FRONTEND_BUILD_CONTEXT:-../tensorialpha-frontend}"
+    assert frontend["depends_on"]["distribution"]["condition"] == "service_healthy"
+    assert "ports" not in frontend  # published only through frontend-proxy
+    assert frontend["environment"]["NEXT_PUBLIC_API_BASE_URL"].endswith(":-/api/v1}")
