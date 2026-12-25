@@ -136,6 +136,18 @@ services:
       MARKETSTREAM_MT5__TERMINAL_PORT: 18812
       MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
       MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8002
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8002/metrics')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     depends_on:
       redpanda:
         condition: service_healthy
@@ -147,11 +159,24 @@ services:
       context: .
       dockerfile: deployments/docker/Dockerfile.processor-mt5
     container_name: marketstream-processor-mt5
+    restart: unless-stopped
     environment:
       MARKETSTREAM_MT5__ENABLED: "true"
       MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
       MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
       MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8001
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8001/metrics')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     volumes:
       - ./data/bronze:/app/data/bronze
     depends_on:

@@ -101,3 +101,15 @@ def test_frontend_proxy_is_single_loopback_entrypoint_to_bff() -> None:
     assert "location /ws/" in conf
     assert "proxy_set_header Upgrade $http_upgrade" in conf
     assert 'proxy_set_header Connection "upgrade"' in conf
+
+
+def test_mt5_services_expose_metrics_healthchecks() -> None:
+    services = _compose()["services"]
+    connector_check = " ".join(services["mt5-connector"]["healthcheck"]["test"])
+    processor_check = " ".join(services["processor-mt5"]["healthcheck"]["test"])
+
+    assert "localhost:8002/metrics" in connector_check
+    assert "localhost:8001/metrics" in processor_check
+    assert services["processor-mt5"]["restart"] == "unless-stopped"
+    terminal_check = " ".join(services["mt5-terminal"]["healthcheck"]["test"])
+    assert "18812" in terminal_check
