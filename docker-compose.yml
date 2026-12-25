@@ -89,17 +89,56 @@ services:
       timescaledb:
         condition: service_healthy
 
+  mt5-terminal:
+    build:
+      context: .
+      dockerfile: deployments/docker/Dockerfile.mt5-terminal
+    container_name: marketstream-mt5-terminal
+    environment:
+      MT5_HOST: 0.0.0.0
+      RPYC_PORT: 18812
+      NOVNC_HOST: 0.0.0.0
+      MT5_LOGIN: ${MT5_LOGIN:-}
+      MT5_PASSWORD: ${MT5_PASSWORD:-}
+      MT5_SERVER: ${MT5_SERVER:-}
+      VNC_PASSWORD: ${VNC_PASSWORD:-changeme-local}
+    # RPC (18812) stays on the internal Docker network; only the noVNC UI
+    # is published, and only on host loopback for the initial MT5 login.
+    ports:
+      - "127.0.0.1:${MT5_NOVNC_PORT:-6081}:8080"
+    expose:
+      - "18812"
+    volumes:
+      - mt5_wine_prefix:/opt/wineprefix
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import socket; s=socket.create_connection(('127.0.0.1', 18812), timeout=3); s.close()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
   mt5-connector:
     build:
       context: .
       dockerfile: deployments/docker/Dockerfile.mt5-connector
     container_name: marketstream-mt5-connector
+    restart: unless-stopped
     environment:
       MARKETSTREAM_MT5__ENABLED: "true"
+      MARKETSTREAM_MT5__TERMINAL_HOST: mt5-terminal
+      MARKETSTREAM_MT5__TERMINAL_PORT: 18812
       MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
       MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8002
     depends_on:
       redpanda:
+        condition: service_healthy
+      mt5-terminal:
         condition: service_healthy
 
   processor-mt5:
@@ -168,3 +207,4 @@ services:
 
 volumes:
   timescaledb_data:
+  mt5_wine_prefix:
