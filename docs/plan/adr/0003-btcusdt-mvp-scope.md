@@ -1,6 +1,6 @@
 # ADR-0003: Giới hạn phạm vi MVP vào 1 cặp giao dịch duy nhất (`BTCUSDT` Spot)
 
-- **Trạng thái:** Đã chốt (2026-11-22)
+- **Trạng thái:** **Đã bị thay thế** (2026-11-22 chốt · 2026-12-24 thay thế bởi [ADR-0007](0007-mt5-first-data-source.md))
 
 ## Bối cảnh
 Dễ bị sa đà vào việc ingest hàng trăm cặp giao dịch cùng lúc khiến pipeline quá tải và khó gỡ lỗi khi mới bắt đầu.
