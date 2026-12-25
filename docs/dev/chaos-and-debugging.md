@@ -1,58 +1,64 @@
-# Chaos Testing & Debugging Runbook
+# Chaos Testing & Debugging Runbook (MT5-first)
 
-Tài liệu này mô tả 4 kịch bản **Chaos Engineering** bắt buộc để kiểm chứng tính bền bỉ (Resilience) và toàn vẹn dữ liệu (Data Integrity) của MarketStream.
+Tài liệu mô tả các kịch bản **Chaos Engineering** để kiểm chứng tính bền bỉ (Resilience) và toàn vẹn dữ liệu (Data Integrity) của pipeline MT5. Các kịch bản 1–4 của era Binance (WS reconnect, L2 resync) đã được thay thế bằng các kịch bản tương ứng với kiến trúc poll/RPC hiện tại.
 
 ---
 
-## 1. Ngắt mạng WebSocket 30 giây (Sprint 1)
-- **Mục tiêu:** Kiểm chứng Exponential Backoff + Random Jitter và tự phục hồi.
-- **Cách thực hiện:** Tắt mạng hoặc ngắt kết nối container `ingestion` trong 30 giây (`docker network disconnect ...` rồi `connect`).
-- **Kỳ vọng:**
-  - Log JSON từ `structlog` ghi nhận `websocket_disconnected`, `retry_attempt` tăng dần cùng `backoff_seconds`.
-  - Prometheus counter `websocket_reconnects_total` tăng lên.
-  - Khi có mạng lại, kết nối tự khôi phục không cần restart container.
+## 1. Restart `mt5-terminal` giữa phiên (polling recovery)
 
-## 2. Bơm payload lỗi vào Redpanda (Sprint 2)
-- **Mục tiêu:** Kiểm chứng Pydantic v2 Data Contract chặn dữ liệu bẩn.
-- **Cách thực hiện:** Gửi 1 JSON message có `"p": "-100.0"` hoặc thiếu trường `"t"` vào topic `market.btcusdt.trades`.
+- **Mục tiêu:** Kiểm chứng connector tự phục hồi khi terminal Wine biến mất.
+- **Cách thực hiện:** `docker compose restart mt5-terminal` (hoặc `docker compose stop mt5-terminal` 30 giây rồi `start`).
 - **Kỳ vọng:**
-  - `processor` không bị crash.
-  - ValidationError được log có cấu trúc, counter `events_dropped_total` tăng 1.
+  - `mt5-connector` log `mt5_tick_poll_failed`/`mt5_bar_poll_failed` với `error_type=Mt5ConnectionError`; counter `mt5_poll_errors_total` tăng.
+  - Connector **không crash** (`restart: unless-stopped` chỉ là lưới an toàn); khi terminal healthy trở lại, poller tiếp tục từ cursor cũ, không丢 tick trong khoảng terminal sống (tick trong lúc chết chỉ mất nếu terminal không lưu lịch sử).
+  - Dedupe theo `(time_msc, bid, ask)` chống phát lại tick ở cursor khi fetch window chồng lấn.
 
-## 3. Ép Sequence Gap trên Order Book L2 (Sprint 3)
-- **Mục tiêu:** Kiểm chứng khả năng phát hiện mất gói tin và tự động Resync.
-- **Cách thực hiện:** Bỏ qua 1 depth diff event trong test hoặc giả lập `U > previous_u + 1`.
+## 2. Bơm payload lỗi vào Redpanda
+
+- **Mục tiêu:** Kiểm chứng Pydantic v2 contract chặn dữ liệu bẩn.
+- **Cách thực hiện:** Publish 1 JSON message có `"bid": "-1"` hoặc thiếu `time_msc` vào topic `market.xauusd.ticks` (qua `rpk` hoặc `kafka-cat` từ container Redpanda).
 - **Kỳ vọng:**
-  - `L2Engine` chuyển trạng thái sang `DESYNCHRONIZED`, xóa state cũ.
-  - Counter `orderbook_sequence_gaps_total` tăng 1.
-  - Hệ thống tự gọi `GET /api/v3/depth?symbol=BTCUSDT&limit=1000`, đối soát lại buffer và chuyển về `SYNCHRONIZED` dưới 3 giây.
+  - `processor` không crash; envelope bị drop trước khi ghi Bronze/Timescale.
+  - Log có cấu trúc `mt5_event_dropped` kèm `reason=ValidationError`; counter `events_dropped_total` (service `processor`, symbol `MT5`) tăng 1.
 
-## 4. Replay Bronze Parquet 2 lần liên tiếp (Sprint 4)
-- **Mục tiêu:** Kiểm chứng tính Idempotent (`duplicate_rate == 0%`).
-- **Cách thực hiện:** Chạy script replay đọc các file `.parquet` trong `data/bronze/` đẩy lại vào TimescaleDB 2 lần liên tiếp.
+## 3. Replay Bronze Parquet 2 lần liên tiếp
+
+- **Mục tiêu:** Kiểm chứng idempotency Silver/Gold (`duplicate_rate == 0%`).
+- **Cách thực hiện:** Đọc các file `.parquet` trong `data/bronze/` (partition `stream=tick`/`bar`) và đẩy lại qua `Mt5EventProcessor.process_envelope` 2 lần liên tiếp (tương tự `tests/integration/test_storage_idempotency.py`).
 - **Kỳ vọng:**
-  - `SELECT COUNT(*) - COUNT(DISTINCT (symbol, trade_id, trade_time_utc)) FROM trade_silver;` trả về `0`.
+  - `SELECT COUNT(*) - COUNT(DISTINCT (broker, symbol, time_msc)) FROM tick_silver;` trả về `0`.
+  - `candle_gold` không nhân đôi dòng; bar đóng lại chỉ update các cột OHLC/volume tại chỗ.
 
-## 5. Ngắt kết nối WebSocket Delta tới Distribution Gateway (Sprint 6)
-- **Mục tiêu:** Kiểm chứng gateway dọn dẹp subscriber chết và phục vụ lại được ngay sau khi client kết nối lại.
-- **Cách thực hiện:** Mở một client WebSocket tới `ws://localhost:8080/ws/stream?streams=trades,depth-diffs`, sau đó đóng client hoặc restart container `distribution` giữa chừng.
+## 4. Ngắt kết nối WebSocket Delta tại Distribution Gateway
+
+- **Mục tiêu:** Kiểm chứng gateway dọn subscriber chết và phục vụ lại ngay.
+- **Cách thực hiện:** Mở client WS tới `ws://127.0.0.1:8080/ws/stream?streams=ticks,bars` (hoặc qua frontend proxy `ws://127.0.0.1:3000/ws/stream`), sau đó kill client hoặc restart container `distribution`.
 - **Kỳ vọng:**
-  - `GET http://localhost:8080/health` trả về `{"status": "ok"}` và Docker healthcheck chuyển sang `healthy`.
-  - Broadcaster gỡ bỏ websocket lỗi trong lần broadcast kế tiếp, không làm crash tiến trình.
-  - Client mới kết nối lại nhận được delta `trades`/`depth-diffs` bình thường.
+  - `GET /api/v1/status` trả `status: "ok"` (hoặc `degraded` khi DB thật sự mất); `/health` luôn `200`.
+  - Broadcaster gỡ websocket chết trong lần broadcast kế tiếp (`delivered < subscribers`), không crash tiến trình.
+  - Client kết nối lại nhận tiếp delta `ticks`/`bars` bình thường.
 
-## 6. Chạy lại Compaction và Backfill nhiều lần (Sprint 6)
-- **Mục tiêu:** Kiểm chứng tính idempotent của các batch job và khả năng vá gap lớn hơn 1000 nến.
+## 5. Chạy lại Compaction và Backfill nhiều lần
+
+- **Mục tiêu:** Kiểm chứng idempotency của batch job và khả năng vá gap lớn hơn `chunk_limit` (mặc định 1000).
 - **Cách thực hiện:**
-  - Xóa thử vài dòng nến 1m trong `ohlcv_candle_gold`, sau đó chạy:
+  - Xóa thử vài dòng bar trong `candle_gold`, rồi chạy:
     ```bash
-    uv run marketstream-jobs backfill \
-      --symbol BTCUSDT \
+    uv run marketstream-jobs backfill-mt5 \
+      --symbol XAUUSD --stream bars --timeframe M5 \
       --start 2026-12-20T00:00:00+00:00 \
-      --end 2026-12-20T02:00:00+00:00
+      --end 2026-12-21T00:00:00+00:00
     ```
   - Chạy `uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze` hai lần liên tiếp.
 - **Kỳ vọng:**
-  - Lần backfill đầu trả về `repaired > 0`; chạy lại cùng khoảng trả về `repaired == 0`.
-  - Gap > 1000 phút được chia thành nhiều request REST (tối đa 1000 nến/request), không bỏ sót nến.
-  - Hai lần compact tạo cùng một file output, số dòng deduplicate theo `event_id` không đổi.
+  - Lần backfill đầu trả `repaired > 0`; chạy lại cùng khoảng trả `repaired == 0`.
+  - Gap > 1000 bar được chia thành nhiều chunk request, không bỏ sót.
+  - Hai lần compact cho cùng nội dung file output (atomic rename), dedupe theo `event_id`, output tách nhóm theo `source/broker/symbol/stream`.
+
+## 6. Terminal chưa đăng nhập / sai server
+
+- **Mục tiêu:** Kiểm chứng hành vi thất bại rõ ràng khi MT5 chưa login.
+- **Cách thực hiện:** Khởi stack với `.env` trống `MT5_LOGIN`, không đăng nhập qua noVNC.
+- **Kỳ vọng:**
+  - `mt5-connector` retry vô hạn với log `initialize failed`; `mt5_poll_errors_total` tăng dần.
+  - Sau khi đăng nhập thủ công qua http://127.0.0.1:6081 và tick đầu tiên xuất hiện, connector tự bắt đầu emit — không cần restart service.
