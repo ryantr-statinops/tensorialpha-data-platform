@@ -48,13 +48,13 @@ def test_compact_bronze_day_merges_deduplicates_and_is_idempotent(tmp_path: Path
     out_1 = compact_bronze_day(tmp_path, date(2026, 12, 4))
     assert out_1 is not None
     assert out_1.exists()
-    rows_1 = pq.read_table(out_1).to_pylist()
+    rows_1 = pq.ParquetFile(out_1).read().to_pylist()
     assert [r["event_id"] for r in rows_1] == ["evt-1", "evt-2", "evt-3"]
 
     # Re-running produces identical deduplicated output
     out_2 = compact_bronze_day(tmp_path, date(2026, 12, 4))
     assert out_2 == out_1
-    rows_2 = pq.read_table(out_2).to_pylist()
+    rows_2 = pq.ParquetFile(out_2).read().to_pylist()
     assert [r["event_id"] for r in rows_2] == ["evt-1", "evt-2", "evt-3"]
 
 
