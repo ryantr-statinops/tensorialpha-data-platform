@@ -6,8 +6,8 @@
 # The base docker-compose.yml deliberately publishes no application ports
 # (services talk over the internal Docker network; the frontend service in
 # the "frontend" profile is the single host-facing entrypoint). This
-# override is for host-side debugging tools such as psql, rpk, Grafana and
-# the Streamlit dashboard. Every mapping binds to 127.0.0.1, never 0.0.0.0.
+# override is for host-side debugging tools such as psql, rpk and Grafana.
+# Every mapping binds to 127.0.0.1, never 0.0.0.0.
 
 services:
   redpanda:
@@ -27,11 +27,6 @@ services:
     profiles: ["debug"]
     ports:
       - "127.0.0.1:3001:3000"
-
-  dashboard:
-    profiles: ["debug"]
-    ports:
-      - "127.0.0.1:8501:8501"
 
   distribution:
     ports:

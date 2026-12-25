@@ -61,35 +61,6 @@ services:
       - prometheus
       - timescaledb
 
-  ingestion:
-    build:
-      context: .
-      dockerfile: deployments/docker/Dockerfile.ingestion
-    container_name: marketstream-ingestion
-    environment:
-      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
-      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8000
-    depends_on:
-      redpanda:
-        condition: service_healthy
-
-  processor:
-    build:
-      context: .
-      dockerfile: deployments/docker/Dockerfile.processor
-    container_name: marketstream-processor
-    environment:
-      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
-      MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
-      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8001
-    volumes:
-      - ./data/bronze:/app/data/bronze
-    depends_on:
-      redpanda:
-        condition: service_healthy
-      timescaledb:
-        condition: service_healthy
-
   mt5-terminal:
     build:
       context: .
@@ -154,11 +125,11 @@ services:
       mt5-terminal:
         condition: service_healthy
 
-  processor-mt5:
+  processor:
     build:
       context: .
-      dockerfile: deployments/docker/Dockerfile.processor-mt5
-    container_name: marketstream-processor-mt5
+      dockerfile: deployments/docker/Dockerfile.processor
+    container_name: marketstream-processor
     restart: unless-stopped
     environment:
       MARKETSTREAM_MT5__ENABLED: "true"
@@ -182,19 +153,6 @@ services:
     depends_on:
       redpanda:
         condition: service_healthy
-      timescaledb:
-        condition: service_healthy
-
-  dashboard:
-    build:
-      context: .
-      dockerfile: deployments/docker/Dockerfile.dashboard
-    container_name: marketstream-dashboard
-    expose:
-      - "8501"
-    environment:
-      MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
-    depends_on:
       timescaledb:
         condition: service_healthy
 
