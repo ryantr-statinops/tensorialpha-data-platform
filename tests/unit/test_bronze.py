@@ -18,19 +18,19 @@ def test_bronze_parquet_partition_append_and_replay(tmp_path: Path) -> None:
 
     env1 = {
         "event_id": "e1",
-        "source": "binance_spot",
-        "symbol": "BTCUSDT",
+        "source": "mt5",
+        "symbol": "XAUUSD",
         "ingested_at_utc": ts.isoformat(),
         "connection_id": "conn-1",
-        "payload": {"e": "trade", "E": 1700000000100, "s": "BTCUSDT", "t": 1, "p": "95000.0"},
+        "payload": {"e": "tick", "E": 1700000000100, "symbol": "XAUUSD", "bid": "2000.10"},
     }
     env2 = {
         "event_id": "e2",
-        "source": "binance_spot",
-        "symbol": "BTCUSDT",
+        "source": "mt5",
+        "symbol": "XAUUSD",
         "ingested_at_utc": ts.isoformat(),
         "connection_id": "conn-1",
-        "payload": {"e": "trade", "E": 1700000000200, "s": "BTCUSDT", "t": 2, "p": "95001.0"},
+        "payload": {"e": "tick", "E": 1700000000200, "symbol": "XAUUSD", "bid": "2000.11"},
     }
 
     p1 = writer.write_events([env1], partition_time_utc=ts)
@@ -43,7 +43,7 @@ def test_bronze_parquet_partition_append_and_replay(tmp_path: Path) -> None:
     replayed = reader.iter_envelopes()
     assert len(replayed) == 2
     assert {r["event_id"] for r in replayed} == {"e1", "e2"}
-    assert replayed[0]["payload"]["p"] in {"95000.0", "95001.0"}
+    assert replayed[0]["payload"]["bid"] in {"2000.10", "2000.11"}
 
 
 def test_bronze_configurable_layout_partitions_by_source_broker_symbol_stream(

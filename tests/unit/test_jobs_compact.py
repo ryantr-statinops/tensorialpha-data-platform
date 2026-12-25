@@ -13,12 +13,12 @@ from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWrit
 def _sample_envelope(event_id: str, event_time_ms: int) -> dict:
     return {
         "event_id": event_id,
-        "source": "binance_spot",
-        "symbol": "BTCUSDT",
-        "stream_type": "trade",
+        "source": "mt5",
+        "symbol": "XAUUSD",
+        "stream_type": "tick",
         "ingested_at_utc": "2026-12-04T00:00:00+00:00",
         "connection_id": "conn-1",
-        "payload": {"e": "trade", "E": event_time_ms, "p": "95000.00"},
+        "payload": {"e": "tick", "E": event_time_ms, "bid": "2000.10"},
     }
 
 
