@@ -173,6 +173,23 @@ services:
       timescaledb:
         condition: service_healthy
 
+  frontend:
+    profiles: ["frontend"]
+    build:
+      context: ${FRONTEND_BUILD_CONTEXT:-../tensorialpha-frontend}
+      dockerfile: ${FRONTEND_DOCKERFILE:-Dockerfile}
+    container_name: marketstream-frontend
+    environment:
+      # Same-origin API/WS paths (see deployments/nginx/frontend.conf); the
+      # browser never talks to the distribution gateway directly.
+      NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}
+      NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-ws://localhost:3000/ws/stream}
+    expose:
+      - "3000"
+    depends_on:
+      distribution:
+        condition: service_healthy
+
   distribution:
     build:
       context: .
