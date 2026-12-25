@@ -41,3 +41,34 @@ def test_mt5_connector_waits_for_terminal_and_restarts() -> None:
     assert connector["restart"] == "unless-stopped"
     assert connector["environment"]["MARKETSTREAM_MT5__TERMINAL_HOST"] == "mt5-terminal"
     assert connector["environment"]["MARKETSTREAM_MT5__TERMINAL_PORT"] == 18812
+
+
+def test_base_compose_publishes_no_wildcard_host_ports() -> None:
+    services = _compose()["services"]
+    for name, service in services.items():
+        for port in service.get("ports", []):
+            assert str(port).startswith("127.0.0.1:"), f"{name} publishes {port}"
+
+    # Core data services must stay internal-only in the base compose file.
+    for name in ("redpanda", "timescaledb", "prometheus", "grafana", "dashboard", "distribution"):
+        assert "ports" not in services[name], name
+
+
+def test_debug_override_binds_all_dev_ports_to_loopback() -> None:
+    debug = yaml.safe_load((ROOT / "docker-compose.debug.yml").read_text(encoding="utf-8"))
+    debug_services = debug["services"]
+
+    expected_targets = {
+        "redpanda": "19092",
+        "timescaledb": "5432",
+        "prometheus": "9090",
+        "grafana": "3000",
+        "dashboard": "8501",
+        "distribution": "8080",
+        "mt5-terminal": "5901",
+    }
+    for name, target_port in expected_targets.items():
+        ports = [str(p) for p in debug_services[name]["ports"]]
+        assert ports, name
+        assert all(p.startswith("127.0.0.1:") for p in ports), name
+        assert any(p.rsplit(":", 1)[-1] == target_port for p in ports), name
