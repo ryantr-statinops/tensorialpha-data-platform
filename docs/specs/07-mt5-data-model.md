@@ -88,7 +88,142 @@ Derived: `open_time_utc`, `close_time_utc`, `price_range`. Mapper tự tính `cl
 
 ## 3. Envelope chuẩn & ERD
 
-*(Điền ở commit B3)*
+### 3.1. Envelope chuẩn trên Redpanda
+
+Mọi event trên topic đều là JSON envelope thống nhất (xây bởi [`ingestion/mt5_publisher.envelope_for_contract`](../../src/marketstream/ingestion/mt5_publisher.py)):
+
+```json
+{
+  "event_id": "0f7d0e8c-…",
+  "source": "mt5",
+  "broker": "mt5",
+  "symbol": "XAUUSD",
+  "stream_type": "tick",
+  "ingested_at_utc": "2026-12-24T10:00:00+00:00",
+  "connection_id": "mt5-connector",
+  "payload": {
+    "broker": "mt5", "symbol": "XAUUSD",
+    "time_msc": 1700000000000,
+    "bid": "2000.10", "ask": "2000.30",
+    "last": "2000.20", "volume": "1.5", "flags": 6,
+    "received_at_utc": "2026-12-24T10:00:00+00:00"
+  }
+}
+```
+
+- `payload` là JSON-safe: `Decimal` → **chuỗi**, `datetime` → ISO-8601 UTC, `Enum` → giá trị (`Timeframe.M5` → `"M5"`).
+- Topic key = symbol → mọi event một symbol vào cùng partition, giữ thứ tự.
+- `stream_type` (`tick`|`bar`) là căn cứ routing topic, partition Bronze và label metrics.
+
+### 3.2. ERD ba tầng
+
+```mermaid
+erDiagram
+    RAW_MARKET_EVENT {
+        string event_id PK "UUID — khóa dedupe khi compact"
+        string source "mt5"
+        string symbol "XAUUSD"
+        string stream_type "tick | bar"
+        bigint event_time_ms "time_msc (tick) hoặc open_time_ms (bar)"
+        string ingested_at_utc "ISO-8601"
+        string connection_id "mt5-connector"
+        json raw_payload "Payload nguyên bản"
+    }
+
+    TICK_SILVER {
+        string broker PK "PK (broker, symbol, time_msc)"
+        string symbol PK
+        bigint time_msc "Epoch ms UTC"
+        timestamptz time_utc "Hypertable partition key"
+        numeric bid "NUMERIC(18,8)"
+        numeric ask "NUMERIC(18,8)"
+        numeric spread "ask - bid"
+        numeric mid "(bid+ask)/2"
+        numeric last "NUMERIC(18,8)"
+        numeric volume "NUMERIC(18,8)"
+        int flags
+        timestamptz ingested_at_utc
+    }
+
+    CANDLE_GOLD {
+        string broker PK "PK (broker, symbol, timeframe, open_time_utc)"
+        string symbol PK
+        string timeframe PK "M1..MN1"
+        bigint open_time_ms
+        timestamptz open_time_utc "Hypertable partition key"
+        bigint close_time_ms
+        timestamptz close_time_utc
+        numeric open_price "NUMERIC(18,8)"
+        numeric high_price "NUMERIC(18,8)"
+        numeric low_price "NUMERIC(18,8)"
+        numeric close_price "NUMERIC(18,8)"
+        bigint tick_volume
+        numeric real_volume "NUMERIC(24,8)"
+        numeric spread "NUMERIC(18,8), int từ MT5"
+        boolean is_closed
+        timestamptz ingested_at_utc
+    }
+
+    RAW_MARKET_EVENT ||--o{ TICK_SILVER : "validate + normalize_mt5_tick"
+    RAW_MARKET_EVENT ||--o{ CANDLE_GOLD : "validate + normalize_mt5_bar"
+```
+
+### 3.3. DDL TimescaleDB
+
+Nguồn chân lý: [`src/marketstream/storage/schema.sql`](../../src/marketstream/storage/schema.sql) — `ensure_schema()` chạy toàn bộ file khi processor khởi động.
+
+```sql
+-- SILVER: tick_silver
+CREATE TABLE tick_silver (
+    broker TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    time_msc BIGINT NOT NULL,          -- khóa tự nhiên (UTC ms)
+    time_utc TIMESTAMPTZ NOT NULL,     -- hypertable key
+    bid NUMERIC(18, 8) NOT NULL,
+    ask NUMERIC(18, 8) NOT NULL,
+    spread NUMERIC(18, 8) NOT NULL,
+    mid NUMERIC(18, 8) NOT NULL,
+    last NUMERIC(18, 8) NOT NULL,
+    volume NUMERIC(18, 8) NOT NULL,
+    flags INTEGER NOT NULL,
+    ingested_at_utc TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (broker, symbol, time_msc)
+);
+SELECT create_hypertable('tick_silver', 'time_utc', if_not_exists => TRUE);
+CREATE INDEX tick_silver_symbol_time_utc_idx ON tick_silver (symbol, time_utc DESC);
+
+-- GOLD: candle_gold
+CREATE TABLE candle_gold (
+    broker TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    timeframe TEXT NOT NULL,           -- 'M1'..'MN1'
+    open_time_ms BIGINT NOT NULL,
+    open_time_utc TIMESTAMPTZ NOT NULL, -- hypertable key
+    close_time_ms BIGINT NOT NULL,
+    close_time_utc TIMESTAMPTZ NOT NULL,
+    open_price NUMERIC(18, 8) NOT NULL,
+    high_price NUMERIC(18, 8) NOT NULL,
+    low_price NUMERIC(18, 8) NOT NULL,
+    close_price NUMERIC(18, 8) NOT NULL,
+    tick_volume BIGINT NOT NULL,
+    real_volume NUMERIC(24, 8) NOT NULL,
+    spread NUMERIC(18, 8) NOT NULL,
+    is_closed BOOLEAN NOT NULL,
+    ingested_at_utc TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (broker, symbol, timeframe, open_time_utc)
+);
+SELECT create_hypertable('candle_gold', 'open_time_utc', if_not_exists => TRUE);
+CREATE INDEX candle_gold_symbol_timeframe_time_idx
+    ON candle_gold (symbol, timeframe, open_time_utc DESC);
+```
+
+**Lưu ý thiết kế:** PK có `broker` — cùng symbol ở hai broker không đè nhau; index phụ phục vụ query BFF `/api/v1/bars` theo `(symbol, timeframe, open_time_utc DESC)` với broker lọc bằng equality.
+
+### 3.4. Partition layout Bronze
+
+- Thư mục: `data/bronze/source=mt5/broker={broker}/symbol={SYM}/stream={tick|bar}/year=YYYY/month=MM/day=DD/hour=HH/`
+- File: `events_<timestamp>_<uuid8>.parquet` (Snappy, schema `BRONZE_SCHEMA` 8 cột — xem `storage/bronze.py`); mỗi envelope = 1 row, **append-only**.
+- Compaction (`jobs/compact.py`): gom theo ngày UTC và nhóm `(source, broker, symbol, stream)`, dedupe theo `event_id`, ghi atomic qua file `.tmp_*` rồi `os.replace`.
 
 ## 4. Idempotency semantics
 
