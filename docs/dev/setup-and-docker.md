@@ -48,7 +48,7 @@ cp configs/settings.example.yaml configs/settings.yaml
 docker compose up -d --build
 
 # Xem logs
-docker compose logs -f mt5-terminal mt5-connector processor-mt5
+docker compose logs -f mt5-terminal mt5-connector processor
 
 # Kiểm tra tiêu thụ tài nguyên (mục tiêu < 3 GB RAM)
 docker stats
