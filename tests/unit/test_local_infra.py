@@ -1,0 +1,43 @@
+"""Unit tests for the Phase 8 local infrastructure topology (Docker Compose)."""
+
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+COMPOSE_PATH = ROOT / "docker-compose.yml"
+
+
+def _compose() -> dict:
+    return yaml.safe_load(COMPOSE_PATH.read_text(encoding="utf-8"))
+
+
+def test_mt5_terminal_service_uses_wine_image_and_persistent_prefix() -> None:
+    services = _compose()["services"]
+    terminal = services["mt5-terminal"]
+
+    assert terminal["build"]["dockerfile"] == "deployments/docker/Dockerfile.mt5-terminal"
+    assert (ROOT / terminal["build"]["dockerfile"]).is_file()
+    volumes = terminal["volumes"]
+    assert "mt5_wine_prefix:/opt/wineprefix" in volumes
+    assert "mt5_wine_prefix" in _compose()["volumes"]
+    assert terminal["environment"]["RPYC_PORT"] == 18812
+
+
+def test_mt5_terminal_rpc_stays_internal_and_novnc_is_loopback_only() -> None:
+    terminal = _compose()["services"]["mt5-terminal"]
+
+    assert terminal["expose"] == ["18812"]
+    published = [str(p) for p in terminal["ports"]]
+    assert published
+    assert all(p.startswith("127.0.0.1:") for p in published)
+    assert not any("18812" in p for p in published)
+
+
+def test_mt5_connector_waits_for_terminal_and_restarts() -> None:
+    connector = _compose()["services"]["mt5-connector"]
+
+    assert connector["depends_on"]["mt5-terminal"]["condition"] == "service_healthy"
+    assert connector["restart"] == "unless-stopped"
+    assert connector["environment"]["MARKETSTREAM_MT5__TERMINAL_HOST"] == "mt5-terminal"
+    assert connector["environment"]["MARKETSTREAM_MT5__TERMINAL_PORT"] == 18812
