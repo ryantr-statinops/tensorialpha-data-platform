@@ -1,0 +1,28 @@
+# MT5 Wine terminal for local-host MarketStream deployments.
+#
+# Based on the upstream mt5linux image, which bundles Wine, the MetaTrader 5
+# terminal, the mt5server.exe RPyC bridge (port 18812) and a noVNC UI.
+# MarketStream only adds a thin wrapper entrypoint: sane RPC defaults,
+# credential presence checks, and delegation to the upstream entrypoint.
+#
+# Override the base tag with:
+#   docker build --build-arg MT5LINUX_IMAGE_TAG=latest-slim \
+#     -f deployments/docker/Dockerfile.mt5-terminal .
+ARG MT5LINUX_IMAGE_TAG=latest-slim
+FROM lprett/mt5linux:${MT5LINUX_IMAGE_TAG}
+
+LABEL org.opencontainers.image.title="marketstream-mt5-terminal" \
+      org.opencontainers.image.description="Local-host MetaTrader 5 Wine terminal (mt5linux RPC bridge, noVNC login)"
+
+COPY deployments/docker/mt5-terminal-entrypoint.sh /usr/local/bin/mt5-terminal-entrypoint.sh
+RUN chmod +x /usr/local/bin/mt5-terminal-entrypoint.sh
+
+ENV MT5_HOST=0.0.0.0 \
+    RPYC_PORT=18812 \
+    NOVNC_HOST=0.0.0.0
+
+# 18812 = mt5linux RPC (internal Docker network only)
+# 5901  = VNC, 8080 = noVNC UI, 6080 = websockify (all bound to localhost in compose)
+EXPOSE 18812 5901 8080 6080
+
+ENTRYPOINT ["/usr/local/bin/mt5-terminal-entrypoint.sh"]

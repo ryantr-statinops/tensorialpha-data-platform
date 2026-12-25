@@ -141,3 +141,11 @@ def test_mt5_config_enabled_requires_symbols_and_timeframes() -> None:
         Mt5Config(enabled=True, symbols=[])
     with pytest.raises(ValidationError):
         Mt5Config(enabled=True, timeframes=[])
+
+
+@pytest.mark.unit
+def test_mt5_config_rpc_aliases_match_terminal_host_and_port() -> None:
+    config = Mt5Config(terminal_host="mt5-terminal", terminal_port=18812)
+
+    assert config.rpc_host == "mt5-terminal"
+    assert config.rpc_port == 18812
