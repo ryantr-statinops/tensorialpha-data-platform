@@ -24,8 +24,13 @@ def create_pollers(
     on_contract: ContractHandler,
     *,
     metrics: Any = None,
+    start_utc: Any = None,
 ) -> tuple[Mt5TickPoller, Mt5BarPoller]:
-    """Build tick/bar pollers from MT5 settings wired to one contract handler."""
+    """Build tick/bar pollers from MT5 settings wired to one contract handler.
+
+    ``start_utc`` seeds the initial fetch window for both pollers; when
+    omitted each poller starts from the current time (live mode).
+    """
     tick_poller = Mt5TickPoller(
         client,
         symbols=settings.mt5.symbols,
@@ -34,6 +39,7 @@ def create_pollers(
         broker_timezone=settings.mt5.broker_timezone,
         poll_interval_sec=settings.mt5.tick_poll_interval_sec,
         metrics=metrics,
+        start_utc=start_utc,
     )
     bar_poller = Mt5BarPoller(
         client,
@@ -44,6 +50,7 @@ def create_pollers(
         broker_timezone=settings.mt5.broker_timezone,
         poll_interval_sec=settings.mt5.bar_poll_interval_sec,
         metrics=metrics,
+        start_utc=start_utc,
     )
     return tick_poller, bar_poller
 
