@@ -195,8 +195,52 @@ sequenceDiagram
 
 ## 4. Port topology
 
-*(Điền ở commit A4)*
+Nguyên tắc: **mặc định không publish gì ra host** ngoài noVNC (cần cho đăng nhập thủ công); mọi thứ khác đi qua Docker network nội bộ. Muốn inspect từ host phải chủ ý bật override debug — và mọi mapping luôn bind `127.0.0.1`, không bao giờ `0.0.0.0`.
+
+### 4.1. Compose mặc định (`docker compose up -d`)
+
+| Service | Cổng | Kiểu | Ghi chú |
+|---|---|---|---|
+| `mt5-terminal` | `18812` (RPC) | `expose` — internal only | Connector và jobs backfill gọi qua service name |
+| `mt5-terminal` | `8080` (noVNC UI) | `ports: 127.0.0.1:${MT5_NOVNC_PORT:-6081}:8080` | Cổng host duy nhất của terminal; dùng để đăng nhập MT5 lần đầu |
+| `mt5-connector` | `8002` `/metrics` | internal | Prometheus scrape qua network |
+| `processor` | `8001` `/metrics` | internal | Prometheus scrape qua network |
+| `redpanda` | `9092` | internal | Bỏ advertise external trong topology mặc định |
+| `timescaledb` | `5432` | internal | DSN chỉ dùng bên trong network |
+| `prometheus` / `grafana` | `9090` / `3000` | internal | Xem qua debug override khi cần |
+| `distribution` (BFF) | `8080` | internal | Chỉ frontend-proxy (hoặc debug) gọi |
+
+### 4.2. Profile `frontend` (opt-in)
+
+| Service | Cổng | Kiểu | Ghi chú |
+|---|---|---|---|
+| `frontend` | `3000` | internal | Build từ repo riêng (`FRONTEND_BUILD_CONTEXT`, mặc định `../tensorialpha-frontend`) |
+| `frontend-proxy` (nginx) | `80` | `ports: 127.0.0.1:${FRONTEND_PORT:-3000}:80` | **Cổng trình duyệt duy nhất**: `/` → frontend, `/api` + `/ws` → BFF `:8080` (WebSocket upgrade headers cho `/ws`) |
+
+### 4.3. Override debug (`-f docker-compose.debug.yml [--profile debug]`)
+
+| Mapping loopback | Dùng để |
+|---|---|
+| `127.0.0.1:19092` → Redpanda | `rpk` / client Kafka debug |
+| `127.0.0.1:5432` → TimescaleDB | `psql` inspect Silver/Gold |
+| `127.0.0.1:9090` → Prometheus (profile `debug`) | UI Prometheus |
+| `127.0.0.1:3001` → Grafana (profile `debug`) | UI Grafana (né cổng 3000 của frontend) |
+| `127.0.0.1:8080` → BFF | curl API/WS khi chưa có frontend |
+| `127.0.0.1:5901` → VNC thô của terminal | fallback khi noVNC lỗi |
+
+---
 
 ## 5. Failure modes & phục hồi
 
-*(Điền ở commit A4)*
+Bảng tổng hợp; kịch bản thực hành chi tiết và lệnh tái hiện nằm ở [dev/chaos-and-debugging.md](../dev/chaos-and-debugging.md), thủ thuật vận hành ở [dev/mt5-local-runbook.md](../dev/mt5-local-runbook.md).
+
+| Sự cố | Phát hiện | Hành vi hệ thống | Phục hồi |
+|---|---|---|---|
+| `mt5-terminal` chết / restart giữa phiên | Healthcheck `:18812` fail; connector log `Mt5ConnectionError` | Poller **không crash** — bắt `Mt5Error` mỗi cycle, đếm `mt5_poll_errors_total`, thử lại cycle sau | Terminal healthy lại → poll tiếp tục từ cursor cũ; tick trong khoảng terminal chết chỉ mất nếu chính terminal không còn lịch sử |
+| Terminal sống nhưng **chưa đăng nhập** broker | `mt5.initialize` trả `False` | Connector retry vô hạn (`restart: unless-stopped` là lưới an toàn), không publish dữ liệu rác | Đăng nhập qua noVNC `127.0.0.1:6081`; volume `mt5_wine_prefix` giữ đăng nhập cho các lần sau |
+| Envelope sai contract (payload bẩn) | `validate_mt5_event` raise | Processor drop **trước khi ghi**; log `mt5_event_dropped`, counter `events_dropped_total{service=processor}` | Không cần — DLQ logic; dữ liệu gốc vẫn nằm ở Bronze nếu từng được ghi qua đường khác |
+| TimescaleDB mất kết nối | `/api/v1/status` → `{"status":"degraded","database":"unavailable"}`; processor log lỗi upsert | BFF vẫn trả `200` cho `/status` (giải thích rõ thay vì 5xx mù mờ); REST bar/tick trả `503` | DB về lại → processor tự upsert tiếp; lấp lỗ bằng `backfill-mt5` hoặc replay Bronze |
+| WS client chết giữa stream | `send_text` raise trong `DeltaBroadcaster` | Broadcaster gỡ socket chết ngay trong batch broadcast đó, tiến trình không crash; `delivered < subscribers` | Client tự reconnect nhận tiếp delta `ticks`/`bars` |
+| Trùng lặp do replay / fetch chồng lấn | — | Tick: `ON CONFLICT DO NOTHING`; bar: `DO UPDATE`; Bronze: dedupe theo `event_id` khi compact | Idempotent — chạy lại replay/backfill/compact nhiều lần cho kết quả giống nhau |
+
+**Liên kết kiểm chứng tự động:** mỗi bất biến trên có test tương ứng — `test_mt5_ingestion.py` (dedupe/cursor), `test_storage_idempotency.py` (replay), `test_ws_gateway.py` (dead client), `test_mt5_replay_e2e.py` (toàn tuyến).
