@@ -50,7 +50,7 @@ def test_base_compose_publishes_no_wildcard_host_ports() -> None:
             assert str(port).startswith("127.0.0.1:"), f"{name} publishes {port}"
 
     # Core data services must stay internal-only in the base compose file.
-    for name in ("redpanda", "timescaledb", "prometheus", "grafana", "dashboard", "distribution"):
+    for name in ("redpanda", "timescaledb", "prometheus", "grafana", "distribution"):
         assert "ports" not in services[name], name
 
 
@@ -63,7 +63,6 @@ def test_debug_override_binds_all_dev_ports_to_loopback() -> None:
         "timescaledb": "5432",
         "prometheus": "9090",
         "grafana": "3000",
-        "dashboard": "8501",
         "distribution": "8080",
         "mt5-terminal": "5901",
     }
@@ -106,10 +105,10 @@ def test_frontend_proxy_is_single_loopback_entrypoint_to_bff() -> None:
 def test_mt5_services_expose_metrics_healthchecks() -> None:
     services = _compose()["services"]
     connector_check = " ".join(services["mt5-connector"]["healthcheck"]["test"])
-    processor_check = " ".join(services["processor-mt5"]["healthcheck"]["test"])
+    processor_check = " ".join(services["processor"]["healthcheck"]["test"])
 
     assert "localhost:8002/metrics" in connector_check
     assert "localhost:8001/metrics" in processor_check
-    assert services["processor-mt5"]["restart"] == "unless-stopped"
+    assert services["processor"]["restart"] == "unless-stopped"
     terminal_check = " ".join(services["mt5-terminal"]["healthcheck"]["test"])
     assert "18812" in terminal_check

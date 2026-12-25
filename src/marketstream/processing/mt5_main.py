@@ -29,7 +29,7 @@ async def run_mt5_processor(
 ) -> None:
     """Start metrics server, Bronze/Timescale writers, and MT5 consumer loop."""
     settings = load_settings(config_path)
-    configure_logging("processor-mt5", settings.observability.log_level)
+    configure_logging("processor", settings.observability.log_level)
     logger = get_logger(__name__)
 
     metrics = MarketStreamMetrics()
@@ -47,7 +47,7 @@ async def run_mt5_processor(
     kafka_consumer = consumer or AIOKafkaConsumer(
         *topics,
         bootstrap_servers=settings.redpanda.bootstrap_servers,
-        group_id="marketstream-processor-mt5",
+        group_id="marketstream-processor",
         auto_offset_reset="earliest",
         enable_auto_commit=True,
     )
@@ -57,9 +57,9 @@ async def run_mt5_processor(
         envelope = json.loads(text)
         normalized = await processor.process_envelope(envelope)
         if isinstance(normalized, NormalizedMt5Tick):
-            metrics.events_ingested_total.labels("processor-mt5", normalized.symbol, "tick").inc()
+            metrics.events_ingested_total.labels("processor", normalized.symbol, "tick").inc()
         elif isinstance(normalized, NormalizedMt5Bar):
-            metrics.events_ingested_total.labels("processor-mt5", normalized.symbol, "bar").inc()
+            metrics.events_ingested_total.labels("processor", normalized.symbol, "bar").inc()
 
     await kafka_consumer.start()
     stop_event = asyncio.Event()

@@ -13,7 +13,6 @@ SUBPACKAGES = [
     "marketstream.processing",
     "marketstream.storage",
     "marketstream.observability",
-    "marketstream.dashboard",
 ]
 
 

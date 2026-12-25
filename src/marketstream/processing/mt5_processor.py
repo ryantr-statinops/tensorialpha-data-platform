@@ -60,7 +60,7 @@ class Mt5EventProcessor:
         except Exception as exc:
             reason = type(exc).__name__
             if self.metrics is not None:
-                self.metrics.events_dropped_total.labels("processor-mt5", "MT5", reason).inc()
+                self.metrics.events_dropped_total.labels("processor", "MT5", reason).inc()
             self.logger.warning("mt5_event_dropped", reason=reason, error=str(exc))
             return None
 
