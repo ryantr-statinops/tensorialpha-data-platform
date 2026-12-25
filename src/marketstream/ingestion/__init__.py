@@ -1,1 +1,1 @@
-"""Binance WebSocket & REST ingestion collectors (Sprint 1)."""
+"""MT5 ingestion: client protocol, mapper, pollers, publisher, and connector."""

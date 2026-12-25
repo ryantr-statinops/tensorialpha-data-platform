@@ -13,40 +13,48 @@ from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWrit
 def _sample_envelope(event_id: str, event_time_ms: int) -> dict:
     return {
         "event_id": event_id,
-        "source": "binance_spot",
-        "symbol": "BTCUSDT",
-        "stream_type": "trade",
+        "source": "mt5",
+        "symbol": "XAUUSD",
+        "stream_type": "tick",
         "ingested_at_utc": "2026-12-04T00:00:00+00:00",
         "connection_id": "conn-1",
-        "payload": {"e": "trade", "E": event_time_ms, "p": "95000.00"},
+        "payload": {"e": "tick", "E": event_time_ms, "bid": "2000.10"},
     }
 
 
 @pytest.mark.unit
 def test_compact_bronze_day_merges_deduplicates_and_is_idempotent(tmp_path: Path) -> None:
-    writer = BronzeParquetWriter(tmp_path)
+    writer = BronzeParquetWriter(tmp_path, partition_columns=MT5_PARTITION_COLUMNS)
     h1 = datetime(2026, 12, 4, 1, 0, tzinfo=UTC)
     h2 = datetime(2026, 12, 4, 2, 0, tzinfo=UTC)
+    partition_values = {
+        "source": "mt5",
+        "broker": "mt5",
+        "symbol": "XAUUSD",
+        "stream": "tick",
+    }
 
     writer.write_events(
         [_sample_envelope("evt-2", 2000), _sample_envelope("evt-1", 1000)],
         partition_time_utc=h1,
+        partition_values=partition_values,
     )
     writer.write_events(
         [_sample_envelope("evt-1", 1000), _sample_envelope("evt-3", 3000)],
         partition_time_utc=h2,
+        partition_values=partition_values,
     )
 
     out_1 = compact_bronze_day(tmp_path, date(2026, 12, 4))
     assert out_1 is not None
     assert out_1.exists()
-    rows_1 = pq.read_table(out_1).to_pylist()
+    rows_1 = pq.ParquetFile(out_1).read().to_pylist()
     assert [r["event_id"] for r in rows_1] == ["evt-1", "evt-2", "evt-3"]
 
     # Re-running produces identical deduplicated output
     out_2 = compact_bronze_day(tmp_path, date(2026, 12, 4))
     assert out_2 == out_1
-    rows_2 = pq.read_table(out_2).to_pylist()
+    rows_2 = pq.ParquetFile(out_2).read().to_pylist()
     assert [r["event_id"] for r in rows_2] == ["evt-1", "evt-2", "evt-3"]
 
 

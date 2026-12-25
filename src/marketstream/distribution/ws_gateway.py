@@ -1,4 +1,4 @@
-"""WebSocket delta broadcaster for client-side Order Book & chart offloading."""
+"""WebSocket delta broadcaster for MT5 tick/bar streaming to smart clients."""
 
 import json
 from collections import defaultdict
@@ -9,9 +9,6 @@ from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from marketstream.observability.logging import get_logger
 
 STREAM_BY_TOPIC_SUFFIX = {
-    "trades": "trades",
-    "depth-diffs": "depth-diffs",
-    "klines": "klines",
     "ticks": "ticks",
     "bars": "bars",
 }
@@ -27,7 +24,7 @@ def extract_delta_message(topic: str, envelope: dict[str, Any]) -> dict[str, Any
         symbol = payload.get("symbol")
     return {
         "stream": stream,
-        "symbol": str(symbol or "BTCUSDT").upper(),
+        "symbol": str(symbol or "UNKNOWN").upper(),
         "event_id": envelope.get("event_id"),
         "payload": payload,
     }
@@ -145,7 +142,7 @@ def _build_ws_router(broadcaster: DeltaBroadcaster) -> APIRouter:
     @router.websocket("/ws/stream")
     async def ws_stream(
         websocket: WebSocket,
-        streams: str = Query(default="trades,depth-diffs"),
+        streams: str = Query(default="ticks,bars"),
     ) -> None:
         requested = {s.strip() for s in streams.split(",") if s.strip()} or {"all"}
         await broadcaster.connect(websocket, requested)

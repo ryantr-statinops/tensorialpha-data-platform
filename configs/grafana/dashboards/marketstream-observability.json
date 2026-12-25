@@ -22,23 +22,23 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "WebSocket Reconnects",
+      "title": "MT5 Poll Errors",
       "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
-      "targets": [{"expr": "sum(websocket_reconnects_total)"}]
+      "targets": [{"expr": "sum(mt5_poll_errors_total)"}]
     },
     {
       "id": 4,
       "type": "stat",
-      "title": "Order Book Sequence Gaps",
+      "title": "MT5 Ticks Polled",
       "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
-      "targets": [{"expr": "sum(orderbook_sequence_gaps_total)"}]
+      "targets": [{"expr": "sum(mt5_ticks_polled_total)"}]
     },
     {
       "id": 5,
       "type": "timeseries",
-      "title": "Data Freshness (seconds)",
+      "title": "MT5 Last Tick Age (seconds)",
       "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
-      "targets": [{"expr": "data_freshness_seconds"}]
+      "targets": [{"expr": "mt5_last_tick_age_seconds"}]
     },
     {
       "id": 6,

@@ -2,9 +2,9 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
-  - job_name: "marketstream-ingestion"
+  - job_name: "marketstream-mt5-connector"
     static_configs:
-      - targets: ["ingestion:8000"]
+      - targets: ["mt5-connector:8002"]
 
   - job_name: "marketstream-processor"
     static_configs:
