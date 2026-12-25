@@ -1,0 +1,42 @@
+# Debug override: publish local-development ports on host loopback only.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d
+#
+# The base docker-compose.yml deliberately publishes no application ports
+# (services talk over the internal Docker network; the frontend service in
+# the "frontend" profile is the single host-facing entrypoint). This
+# override is for host-side debugging tools such as psql, rpk, Grafana and
+# the Streamlit dashboard. Every mapping binds to 127.0.0.1, never 0.0.0.0.
+
+services:
+  redpanda:
+    ports:
+      - "127.0.0.1:19092:19092"
+
+  timescaledb:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  prometheus:
+    profiles: ["debug"]
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    profiles: ["debug"]
+    ports:
+      - "127.0.0.1:3001:3000"
+
+  dashboard:
+    profiles: ["debug"]
+    ports:
+      - "127.0.0.1:8501:8501"
+
+  distribution:
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  mt5-terminal:
+    ports:
+      - "127.0.0.1:5901:5901"
