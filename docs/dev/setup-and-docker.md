@@ -44,7 +44,7 @@ cp configs/settings.example.yaml configs/settings.yaml
 ## 4. Khởi chạy toàn bộ stack bằng Docker Compose
 
 ```bash
-# Build và chạy nền toàn bộ services (MT5 Terminal, MT5 Connector, Processor MT5, Redpanda, TimescaleDB, Prometheus, Grafana, Ingestion, Processor, Dashboard, Distribution)
+# Build và chạy nền toàn bộ services (MT5 Terminal, MT5 Connector, Processor, Redpanda, TimescaleDB, Prometheus, Grafana, Distribution)
 docker compose up -d --build
 
 # Xem logs
@@ -69,7 +69,6 @@ Trong `docker-compose.yml` mặc định, các service chỉ nói chuyện qua D
 | TimescaleDB | `5432` (internal; debug: loopback) | Silver & Gold storage |
 | Prometheus | `9090` (internal; debug: loopback) | Scrape `/metrics` |
 | Grafana | `3000` (internal; debug: `127.0.0.1:3001`) | Observability dashboards |
-| Streamlit | `8501` (internal; debug: loopback) | Market & Order Book L2 UI |
 | Distribution Gateway | `8080` (internal; debug: loopback) | BFF REST `/api/v1/*`, WS delta stream & `/health` |
 | Frontend proxy (profile `frontend`) | `127.0.0.1:3000` | Cổng duy nhất trình duyệt dùng: page + proxy `/api`, `/ws` sang gateway |
 
@@ -78,7 +77,7 @@ Trong `docker-compose.yml` mặc định, các service chỉ nói chuyện qua D
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.debug.yml --profile debug up -d
 # Grafana: http://127.0.0.1:3001 · Prometheus: http://127.0.0.1:9090
-# Distribution: http://127.0.0.1:8080/health · Streamlit: http://127.0.0.1:8501
+# Distribution: http://127.0.0.1:8080/health
 ```
 
 Bật frontend (repo riêng, mặc định ở thư mục anh em `../tensorialpha-frontend`, đổi bằng `FRONTEND_BUILD_CONTEXT` trong `.env`):

@@ -2,6 +2,8 @@
 
 Tài liệu đặc tả kỹ thuật của **MarketStream** — mô tả phạm vi, kiến trúc hệ thống, mô hình dữ liệu và các hợp đồng (contracts).
 
+> **Lưu ý lịch sử:** Tài liệu 01–04 mô tả MVP Binance Spot (`BTCUSDT`, Sprints 1–6) và đã được thay thế bởi làn pivot MT5-first (Phases 1–9). Đặc tả hiện hành cho API là [05 · MT5 BFF](05-mt5-bff-api.md); vận hành local xem `docs/dev/mt5-local-runbook.md`. Các tài liệu 01–04 được giữ làm hồ sơ lịch sử của MVP đầu tiên.
+
 | Tài liệu | Nội dung chính |
 |---|---|
 | [01 · Project Overview](01-project-overview.md) | Bối cảnh bài toán, mục tiêu kép, phạm vi In-Scope / Out-of-Scope, tiêu chí thành công. |
