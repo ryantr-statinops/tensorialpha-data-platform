@@ -24,17 +24,25 @@ def _sample_envelope(event_id: str, event_time_ms: int) -> dict:
 
 @pytest.mark.unit
 def test_compact_bronze_day_merges_deduplicates_and_is_idempotent(tmp_path: Path) -> None:
-    writer = BronzeParquetWriter(tmp_path)
+    writer = BronzeParquetWriter(tmp_path, partition_columns=MT5_PARTITION_COLUMNS)
     h1 = datetime(2026, 12, 4, 1, 0, tzinfo=UTC)
     h2 = datetime(2026, 12, 4, 2, 0, tzinfo=UTC)
+    partition_values = {
+        "source": "mt5",
+        "broker": "mt5",
+        "symbol": "XAUUSD",
+        "stream": "tick",
+    }
 
     writer.write_events(
         [_sample_envelope("evt-2", 2000), _sample_envelope("evt-1", 1000)],
         partition_time_utc=h1,
+        partition_values=partition_values,
     )
     writer.write_events(
         [_sample_envelope("evt-1", 1000), _sample_envelope("evt-3", 3000)],
         partition_time_utc=h2,
+        partition_values=partition_values,
     )
 
     out_1 = compact_bronze_day(tmp_path, date(2026, 12, 4))

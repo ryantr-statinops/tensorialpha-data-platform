@@ -7,24 +7,30 @@ from pathlib import Path
 import pytest
 
 from marketstream.jobs.cli import build_parser, main
-from marketstream.storage.bronze import BronzeParquetWriter
+from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
 
 
 def _write_bronze(bronze_dir: Path) -> None:
-    writer = BronzeParquetWriter(bronze_dir)
+    writer = BronzeParquetWriter(bronze_dir, partition_columns=MT5_PARTITION_COLUMNS)
     writer.write_events(
         [
             {
                 "event_id": "evt-1",
                 "source": "mt5",
                 "symbol": "XAUUSD",
-                "stream_type": "trade",
+                "stream_type": "tick",
                 "ingested_at_utc": "2026-12-04T00:00:00+00:00",
                 "connection_id": "conn-1",
                 "payload": {"e": "tick", "E": 1000, "bid": "2000.10"},
             }
         ],
         partition_time_utc=datetime(2026, 12, 4, 1, 0, tzinfo=UTC),
+        partition_values={
+            "source": "mt5",
+            "broker": "mt5",
+            "symbol": "XAUUSD",
+            "stream": "tick",
+        },
     )
 
 
