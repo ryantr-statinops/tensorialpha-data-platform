@@ -42,3 +42,23 @@ flowchart TD
 | **Sprint 4** | Lưu trữ Medallion (Local Parquet Bronze + TimescaleDB Silver/Gold) | ✅ Hoàn thành | [sprint-04-medallion-storage.md](sprints/sprint-04-medallion-storage.md) |
 | **Sprint 5** | Prometheus + Grafana, Streamlit UI & Portfolio Polish | ✅ Hoàn thành | [sprint-05-observability-ui.md](sprints/sprint-05-observability-ui.md) |
 | **Sprint 6 (Post-MVP)** | Thin-Server Distribution (WS Delta + Parquet Range) & Batch Jobs sẵn sàng cho Flowforge | ✅ Hoàn thành | [sprint-06-distribution.md](sprints/sprint-06-distribution.md) |
+
+---
+
+## 4. MT5 Pivot (Phases 1–9) — hoàn thành
+
+Sau MVP Binance, dự án pivot sang **MT5-first trên máy Linux local** (terminal Wine trong container `mt5-terminal`, connector poll tick/bar, BFF cho frontend repo riêng):
+
+| Phase | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | MT5 domain contracts (`TickContract`, `BarContract`, `SymbolSpec`, `Timeframe`) | ✅ PR #1 |
+| 2 | Config (`Mt5Config`, topic theo symbol) | ✅ PR #2 |
+| 3 | Client/mapper/replay/RPC + symbol discovery | ✅ PR #3 |
+| 4 | Connector pollers, publisher, metrics, Docker Compose services | ✅ PR #4 |
+| 5 | Processing, Bronze multi-symbol, TimescaleDB `tick_silver`/`candle_gold` | ✅ PR #5 |
+| 6 | BFF REST + WebSocket gateway (`/api/v1/*`, `/ws/stream`) | ✅ PR #6 |
+| 7 | Jobs: MT5 backfill (bars/ticks), compact multi-symbol, CLI `backfill-mt5` | ✅ PR #7 |
+| 8 | Hạ tầng local: `mt5-terminal` Wine/noVNC, siết cổng loopback, frontend hook + nginx proxy, replay E2E | ✅ PR #8 |
+| 9 | Promote MT5 làm mặc định; xóa Binance ingestion/contracts/orderbook/processor/dashboard, deps `websockets`/`aiohttp`/`streamlit`; CI validate compose | ✅ PR #9 |
+
+Đặc tả hiện hành: `docs/specs/05-mt5-bff-api.md`; runbook: `docs/dev/mt5-local-runbook.md`.
