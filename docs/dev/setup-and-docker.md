@@ -44,11 +44,11 @@ cp configs/settings.example.yaml configs/settings.yaml
 ## 4. Khởi chạy toàn bộ stack bằng Docker Compose
 
 ```bash
-# Build và chạy nền toàn bộ services (Redpanda, TimescaleDB, Prometheus, Grafana, Ingestion, Processor, Dashboard, Distribution)
+# Build và chạy nền toàn bộ services (MT5 Terminal, MT5 Connector, Processor MT5, Redpanda, TimescaleDB, Prometheus, Grafana, Ingestion, Processor, Dashboard, Distribution)
 docker compose up -d --build
 
 # Xem logs
-docker compose logs -f ingestion processor
+docker compose logs -f mt5-terminal mt5-connector processor-mt5
 
 # Kiểm tra tiêu thụ tài nguyên (mục tiêu < 3 GB RAM)
 docker stats
@@ -58,14 +58,35 @@ docker compose down
 ```
 
 ### Cổng dịch vụ mặc định
+
+Trong `docker-compose.yml` mặc định, các service chỉ nói chuyện qua Docker network nội bộ (`expose`, không publish ra host). Cổng host duy nhất gồm noVNC của `mt5-terminal` trên loopback và frontend proxy khi bật profile `frontend`.
+
 | Service | Port | Mục đích |
 |---|---|---|
-| Redpanda (Kafka API) | `9092` (internal) / `19092` (host) | Message broker |
-| TimescaleDB (PostgreSQL) | `5432` | Silver & Gold storage |
-| Prometheus | `9090` | Scrape `/metrics` |
-| Grafana | `3000` | Observability dashboards |
-| Streamlit | `8501` | Market & Order Book L2 UI |
-| Distribution Gateway | `8080` | WS delta stream, Parquet Range API & `/health` |
+| MT5 RPC (`mt5-terminal`) | `18812` (internal) | Cầu nối `mt5linux` giữa connector và terminal Wine |
+| noVNC (`mt5-terminal`) | `127.0.0.1:6081` → `8080` | Đăng nhập MT5 lần đầu (`MT5_NOVNC_PORT` trong `.env`) |
+| Redpanda | `9092` (internal) / `19092` (debug) | Message broker |
+| TimescaleDB | `5432` (internal; debug: loopback) | Silver & Gold storage |
+| Prometheus | `9090` (internal; debug: loopback) | Scrape `/metrics` |
+| Grafana | `3000` (internal; debug: `127.0.0.1:3001`) | Observability dashboards |
+| Streamlit | `8501` (internal; debug: loopback) | Market & Order Book L2 UI |
+| Distribution Gateway | `8080` (internal; debug: loopback) | BFF REST `/api/v1/*`, WS delta stream & `/health` |
+| Frontend proxy (profile `frontend`) | `127.0.0.1:3000` | Cổng duy nhất trình duyệt dùng: page + proxy `/api`, `/ws` sang gateway |
+
+Để inspect từ host, dùng override loopback-only (xem mục 4a và runbook MT5):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.debug.yml --profile debug up -d
+# Grafana: http://127.0.0.1:3001 · Prometheus: http://127.0.0.1:9090
+# Distribution: http://127.0.0.1:8080/health · Streamlit: http://127.0.0.1:8501
+```
+
+Bật frontend (repo riêng, mặc định ở thư mục anh em `../tensorialpha-frontend`, đổi bằng `FRONTEND_BUILD_CONTEXT` trong `.env`):
+
+```bash
+docker compose --profile frontend up -d --build
+# Mở http://127.0.0.1:3000 — frontend gọi /api/v1 và /ws/stream same-origin
+```
 
 ## 4a. MT5 terminal (Wine) — đăng nhập lần đầu qua noVNC
 
