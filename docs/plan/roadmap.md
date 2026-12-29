@@ -61,4 +61,19 @@ Sau MVP Binance, dự án pivot sang **MT5-first trên máy Linux local** (termi
 | 8 | Hạ tầng local: `mt5-terminal` Wine/noVNC, siết cổng loopback, frontend hook + nginx proxy, replay E2E | ✅ PR #8 |
 | 9 | Promote MT5 làm mặc định; xóa Binance ingestion/contracts/orderbook/processor/dashboard, deps `websockets`/`aiohttp`/`streamlit`; CI validate compose | ✅ PR #9 |
 
-Đặc tả hiện hành: `docs/specs/05-mt5-bff-api.md`; runbook: `docs/dev/mt5-local-runbook.md`.
+Đặc tả hiện hành: `docs/specs/05-mt5-bff-api.md`, `docs/specs/06-mt5-system-architecture.md`, `docs/specs/07-mt5-data-model.md`; runbook: `docs/dev/mt5-local-runbook.md`.
+
+---
+
+## 5. Hướng đi sau pivot
+
+Phần mềm đã sẵn sàng end-to-end; các việc tiếp theo **yêu cầu yếu tố bên ngoài repo data-platform** trước khi mở rộng tính năng:
+
+| Ưu tiên | Việc | Thuộc về | Ghi chú |
+|---|---|---|---|
+| **P0** | Xác thực live với broker thật: đăng nhập MT5 qua noVNC (`127.0.0.1:6081`), chạy toàn stack, kiểm tra tick XAUUSD/EURUSD chảy qua Redpanda → TimescaleDB → BFF | Người dùng (tài khoản broker) | Kiểm tra cuối cùng chưa làm được trong CI vì cần credentials thật; kịch bản theo `docs/dev/mt5-local-runbook.md` |
+| **P1** | Khởi tạo repo frontend TensoriAlpha, trỏ `FRONTEND_BUILD_CONTEXT` (mặc định `../tensorialpha-frontend`), xác nhận proxy `/api` + `/ws` hoạt động qua `127.0.0.1:3000` | Người dùng + repo mới | Compose hook đã sẵn sàng từ Phase 8 (profile `frontend`); đặc tả BFF: `docs/specs/05-mt5-bff-api.md` |
+| **P2** | Backfill lịch sử chuẩn bị dữ liệu cho frontend (90 ngày mặc định qua `history_lookback_days`) | Người dùng (terminal đã login) | `uv run marketstream-jobs backfill-mt5 …` |
+| **P3+** | Hướng phát triển tiềm năng: multi-broker (cột `broker` đã sẵn trong mọi schema), SDK client cho frontend (thay gọi REST trực tiếp), Flowforge batch orchestration (jobs đã tách layer từ Sprint 6) | Cộng đồng/dự án | Mỗi hướng nên có ADR riêng khi bắt đầu |
+
+> Nguyên tắc tiếp theo khi thêm tính năng: giữ đúng 4 nguyên tắc thiết kế (local-first, replay-first, idempotent, loopback-only) — xem [06 · Kiến trúc](../specs/06-mt5-system-architecture.md#1-nguyên-tắc-thiết-kế).
