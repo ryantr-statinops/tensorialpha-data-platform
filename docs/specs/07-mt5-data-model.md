@@ -227,8 +227,43 @@ CREATE INDEX candle_gold_symbol_timeframe_time_idx
 
 ## 4. Idempotency semantics
 
-*(Điền ở commit B4)*
+Ba tầng, ba chiến lược — tất cả đều được kiểm chứng tự động trong `tests/integration/test_storage_idempotency.py`.
+
+| Tầng | Chiến lược | Khóa | Hệ quả |
+|---|---|---|---|
+| **Silver `tick_silver`** | `INSERT … ON CONFLICT DO NOTHING` | `(broker, symbol, time_msc)` | Tick trùng (replay, poll chồng lấn, backfill chạy lại) bị **bỏ qua hoàn toàn** — không đếm, không update |
+| **Gold `candle_gold`** | `INSERT … ON CONFLICT DO UPDATE` | `(broker, symbol, timeframe, open_time_utc)` | Bar bị broker điều chỉnh cuối phiên được **vá tại chỗ** (OHLC, volume, `is_closed`); không nhân đôi dòng |
+| **Bronze Parquet** | Append-only; dedupe chỉ khi compact | `event_id` | Bronze là hồ sơ raw trung thực (kể cả bản trùng); compact là bước gom + dedupe cho phân tích, không phá file gốc |
+
+Đối chiếu ngược với era Binance (lịch sử): khi đó tick dùng `DO NOTHING` theo `(symbol, trade_id, trade_time_utc)`; giờ khóa tự nhiên của MT5 là `time_msc` — không có "trade id" trong mô hình tick broker.
+
+**Vì sao bar chọn `DO UPDATE`:** MT5 có thể sửa nến đã đóng (điều chỉnh cuối phiên, feast/rebase server); re-insert `DO NOTHING` sẽ giữ giá cũ sai mãi. `DO UPDATE` lấy bản mới nhất — đúng ngữ nghĩa "candle cuối cùng là chân lý".
 
 ## 5. Quy ước UTC hai lớp
 
-*(Điền ở commit B4)*
+MT5 không trả timestamp UTC — nó trả **wall-clock của broker** (múi giờ server, thường là EET với DST cho broker FX/Gold). Mapper phải re-tag trước khi dùng.
+
+```
+RawTick.time_msc (broker wall-clock ms)
+        │  broker_wall_ms_to_utc_ms(wall_ms, broker_timezone)
+        │    1. Đọc số ms thành naive datetime
+        │    2. Gắn ZoneInfo(broker_timezone)  ← re-tag, KHÔNG cộng offset
+        │    3. astimezone(UTC) → epoch ms
+        ▼
+TickContract.time_msc (UTC ms)  →  tick_silver.time_utc
+```
+
+| Bước | Giá trị ví dụ (`broker_timezone = "Europe/Athens"`, UTC+2) |
+|---|---|
+| MT5 trả `time_msc` | `1_763_712_400_000` — được đọc như wall-clock `2025-11-21 14:00:00` Athens |
+| Re-tag + convert | `2025-11-21 12:00:00 UTC` |
+| Lưu `time_utc` | `2025-11-21 12:00:00+00` |
+
+**Quy tắc:**
+
+- `broker_timezone` cấu hình ở `settings.mt5` (validate bằng `ZoneInfo` ngay từ config); mọi lượt convert đi qua `mt5_mapper` — không tự tay cộng offset ở bất kỳ đâu khác.
+- Bar `time` (epoch **giây** hoặc datetime) đi qua `broker_time_to_utc_ms` — tự nhận dạng kiểu và xử lý tương tự; datetime aware được convert thẳng.
+- **Bẫy đã tránh:** nếu cộng/trừ offset theo "múi giờ +2" thủ công thì DST (Athens +3 mùa hè) sẽ lệch 1 giờ hai lần mỗi năm — vì vậy bắt buộc re-tag qua `ZoneInfo` rồi `astimezone`.
+- Cột `_ms` (epoch) và `_utc` (timestamptz) luôn tồn tại song song: `_ms` là khóa tự nhiên/không đổi, `_utc` là hypertable key dễ query.
+
+Tất cả mốc thời gian ingest (`ingested_at_utc`, `received_at_utc`) sinh bằng `datetime.now(UTC)` — timezone-aware tuyệt đối, không naive.
