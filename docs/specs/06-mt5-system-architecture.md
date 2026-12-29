@@ -20,7 +20,7 @@ Bốn nguyên tắc định hình mọi quyết định kiến trúc của Marke
 |---|---|
 | **Local-first** | Toàn bộ stack chạy trên một máy Linux qua Docker Compose. Không phụ thuộc cloud; chỉ duy nhất reverse-proxy frontend (và noVNC khi cần login) hướng ra host — và luôn bind `127.0.0.1`. |
 | **Replay-first** | Mọi event được lưu **raw** ở Bronze Parquet append-only trước khi biến đổi. Sự cố Silver/Gold luôn có thể vá bằng replay Bronze (xem `tests/integration/test_storage_idempotency.py`). |
-| **Idempotent-by-default** | Tick upsert `DO NOTHING` theo khóa tự nhiên; bar upsert `DO UPDATE`; jobs (compact/backfill) chạy nhiều lần cho kết quả giống nhau. Poisy luận chi tiết: [07 · Data Model](07-mt5-data-model.md). |
+| **Idempotent-by-default** | Tick upsert `DO NOTHING` theo khóa tự nhiên; bar upsert `DO UPDATE`; jobs (compact/backfill) chạy nhiều lần cho kết quả giống nhau. Bàn luận chi tiết: [07 · Data Model](07-mt5-data-model.md). |
 | **Loopback-only** | RPC terminal, Redpanda, TimescaleDB, metrics, BFF đều **chỉ** nằm trong Docker network nội bộ (`expose`, không `ports`). Debug qua override riêng bind `127.0.0.1`. |
 
 Các quyết định cụ thể (Wine terminal, poller thay WebSocket, bỏ L2 Order Book) được ghi hồ sơ tại [ADR-0007](../plan/adr/0007-mt5-first-data-source.md).
