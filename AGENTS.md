@@ -34,5 +34,6 @@
 - **Artifacts:** Never commit `data/`, `*.parquet`, `.env`, or local secrets.
 
 ## Learning & Execution Workflow
-Follow the 4-step workflow in `.agents/workflows/sprint-execution.md` for every Sprint feature:
+Follow the 4-step workflow in `.agents/workflows/sprint-execution.md` for every feature (originally written for Sprints 1–5; applies unchanged to phase/feature work on the MT5 pipeline):
 1. Concept & Trade-offs → 2. Blueprint & Contract → 3. Implementation & Unit Tests → 4. Chaos Testing.
+- Current architecture: `docs/specs/06-mt5-system-architecture.md`; data model: `docs/specs/07-mt5-data-model.md`; pivot decision: `docs/plan/adr/0007-mt5-first-data-source.md`.
