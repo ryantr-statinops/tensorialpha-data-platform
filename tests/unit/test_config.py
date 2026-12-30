@@ -12,13 +12,13 @@ from tensorialpha.contracts.mt5 import Timeframe
 def test_load_settings_defaults() -> None:
     settings = load_settings(None)
     assert isinstance(settings, Settings)
-    assert settings.app.name == "marketstream"
+    assert settings.app.name == "tensorialpha-platform"
     assert settings.redpanda.bootstrap_servers == "localhost:19092"
 
 
 def test_load_settings_from_example_yaml(example_config_path: Path) -> None:
     settings = load_settings(example_config_path)
-    assert settings.app.name == "marketstream"
+    assert settings.app.name == "tensorialpha-platform"
     assert settings.mt5.enabled is True
     assert settings.storage.bronze_dir == Path("data/bronze")
     assert settings.observability.metrics_port == 8000
@@ -68,9 +68,9 @@ def test_load_mt5_settings_from_yaml(tmp_path: Path) -> None:
 
 @pytest.mark.unit
 def test_load_mt5_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MARKETSTREAM_MT5__ENABLED", "true")
-    monkeypatch.setenv("MARKETSTREAM_MT5__SYMBOLS", '["xauusd","US30"]')
-    monkeypatch.setenv("MARKETSTREAM_MT5__TICK_POLL_INTERVAL_SEC", "0.1")
+    monkeypatch.setenv("TENSORIALPHA_MT5__ENABLED", "true")
+    monkeypatch.setenv("TENSORIALPHA_MT5__SYMBOLS", '["xauusd","US30"]')
+    monkeypatch.setenv("TENSORIALPHA_MT5__TICK_POLL_INTERVAL_SEC", "0.1")
 
     settings = load_settings(None)
 

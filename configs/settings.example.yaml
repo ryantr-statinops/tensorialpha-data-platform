@@ -1,5 +1,5 @@
 app:
-  name: marketstream
+  name: tensorialpha-platform
   environment: local
 
 mt5:
@@ -27,7 +27,7 @@ redpanda:
 
 storage:
   bronze_dir: data/bronze
-  timescaledb_dsn: postgresql://marketstream:marketstream@localhost:5432/marketstream
+  timescaledb_dsn: postgresql://tensorialpha:tensorialpha@localhost:5432/tensorialpha
 
 observability:
   metrics_port: 8000

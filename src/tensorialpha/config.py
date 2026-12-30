@@ -1,4 +1,4 @@
-"""Application configuration loader for MarketStream."""
+"""Application configuration loader for TensoriAlpha Platform."""
 
 import re
 from pathlib import Path
@@ -46,7 +46,7 @@ def _normalize_timeframes(value: Any) -> Any:
 
 
 class AppConfig(BaseModel):
-    name: str = "marketstream"
+    name: str = "tensorialpha-platform"
     environment: str = "local"
 
 
@@ -144,7 +144,7 @@ class RedpandaConfig(BaseModel):
 
 class StorageConfig(BaseModel):
     bronze_dir: Path = Path("data/bronze")
-    timescaledb_dsn: str = "postgresql://marketstream:marketstream@localhost:5432/marketstream"
+    timescaledb_dsn: str = "postgresql://tensorialpha:tensorialpha@localhost:5432/tensorialpha"
 
 
 class ObservabilityConfig(BaseModel):
@@ -156,7 +156,7 @@ class Settings(BaseSettings):
     """Top-level configuration loaded from YAML and optional env overrides."""
 
     model_config = SettingsConfigDict(
-        env_prefix="MARKETSTREAM_",
+        env_prefix="TENSORIALPHA_",
         env_nested_delimiter="__",
         extra="ignore",
     )
