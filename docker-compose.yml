@@ -1,7 +1,7 @@
 services:
   redpanda:
     image: redpandadata/redpanda:v24.1.4
-    container_name: marketstream-redpanda
+    container_name: tensorialpha-redpanda
     command:
       - redpanda
       - start
@@ -23,24 +23,24 @@ services:
 
   timescaledb:
     image: timescale/timescaledb:latest-pg16
-    container_name: marketstream-timescaledb
+    container_name: tensorialpha-timescaledb
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-marketstream}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-marketstream}
-      POSTGRES_DB: ${POSTGRES_DB:-marketstream}
+      POSTGRES_USER: ${POSTGRES_USER:-tensorialpha}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tensorialpha}
+      POSTGRES_DB: ${POSTGRES_DB:-tensorialpha}
     expose:
       - "5432"
     volumes:
       - timescaledb_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-marketstream}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tensorialpha}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
   prometheus:
     image: prom/prometheus:v2.53.0
-    container_name: marketstream-prometheus
+    container_name: tensorialpha-prometheus
     expose:
       - "9090"
     volumes:
@@ -48,7 +48,7 @@ services:
 
   grafana:
     image: grafana/grafana:11.1.0
-    container_name: marketstream-grafana
+    container_name: tensorialpha-grafana
     expose:
       - "3000"
     environment:
@@ -65,7 +65,7 @@ services:
     build:
       context: .
       dockerfile: deployments/docker/Dockerfile.mt5-terminal
-    container_name: marketstream-mt5-terminal
+    container_name: tensorialpha-mt5-terminal
     environment:
       MT5_HOST: 0.0.0.0
       RPYC_PORT: 18812
@@ -99,14 +99,14 @@ services:
     build:
       context: .
       dockerfile: deployments/docker/Dockerfile.mt5-connector
-    container_name: marketstream-mt5-connector
+    container_name: tensorialpha-mt5-connector
     restart: unless-stopped
     environment:
-      MARKETSTREAM_MT5__ENABLED: "true"
-      MARKETSTREAM_MT5__TERMINAL_HOST: mt5-terminal
-      MARKETSTREAM_MT5__TERMINAL_PORT: 18812
-      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
-      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8002
+      TENSORIALPHA_MT5__ENABLED: "true"
+      TENSORIALPHA_MT5__TERMINAL_HOST: mt5-terminal
+      TENSORIALPHA_MT5__TERMINAL_PORT: 18812
+      TENSORIALPHA_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      TENSORIALPHA_OBSERVABILITY__METRICS_PORT: 8002
     healthcheck:
       test:
         [
@@ -129,13 +129,13 @@ services:
     build:
       context: .
       dockerfile: deployments/docker/Dockerfile.processor
-    container_name: marketstream-processor
+    container_name: tensorialpha-processor
     restart: unless-stopped
     environment:
-      MARKETSTREAM_MT5__ENABLED: "true"
-      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
-      MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
-      MARKETSTREAM_OBSERVABILITY__METRICS_PORT: 8001
+      TENSORIALPHA_MT5__ENABLED: "true"
+      TENSORIALPHA_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      TENSORIALPHA_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-tensorialpha}:${POSTGRES_PASSWORD:-tensorialpha}@timescaledb:5432/${POSTGRES_DB:-tensorialpha}
+      TENSORIALPHA_OBSERVABILITY__METRICS_PORT: 8001
     healthcheck:
       test:
         [
@@ -161,7 +161,7 @@ services:
     build:
       context: ${FRONTEND_BUILD_CONTEXT:-../tensorialpha-frontend}
       dockerfile: ${FRONTEND_DOCKERFILE:-Dockerfile}
-    container_name: marketstream-frontend
+    container_name: tensorialpha-frontend
     environment:
       # Same-origin API/WS paths (see deployments/nginx/frontend.conf); the
       # browser never talks to the distribution gateway directly.
@@ -176,7 +176,7 @@ services:
   frontend-proxy:
     profiles: ["frontend"]
     image: nginx:1.27-alpine
-    container_name: marketstream-frontend-proxy
+    container_name: tensorialpha-frontend-proxy
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:80"
     volumes:
@@ -191,15 +191,15 @@ services:
     build:
       context: .
       dockerfile: deployments/docker/Dockerfile.distribution
-    container_name: marketstream-distribution
+    container_name: tensorialpha-distribution
     expose:
       - "8080"
     environment:
-      MARKETSTREAM_MT5__ENABLED: "true"
-      MARKETSTREAM_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
-      MARKETSTREAM_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-marketstream}:${POSTGRES_PASSWORD:-marketstream}@timescaledb:5432/${POSTGRES_DB:-marketstream}
-      MARKETSTREAM_DISTRIBUTION_HOST: 0.0.0.0
-      MARKETSTREAM_DISTRIBUTION_PORT: 8080
+      TENSORIALPHA_MT5__ENABLED: "true"
+      TENSORIALPHA_REDPANDA__BOOTSTRAP_SERVERS: redpanda:9092
+      TENSORIALPHA_STORAGE__TIMESCALEDB_DSN: postgresql://${POSTGRES_USER:-tensorialpha}:${POSTGRES_PASSWORD:-tensorialpha}@timescaledb:5432/${POSTGRES_DB:-tensorialpha}
+      TENSORIALPHA_DISTRIBUTION_HOST: 0.0.0.0
+      TENSORIALPHA_DISTRIBUTION_PORT: 8080
     volumes:
       - ./data/bronze:/app/data/bronze:ro
     healthcheck:

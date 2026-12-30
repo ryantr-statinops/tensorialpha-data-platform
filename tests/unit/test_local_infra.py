@@ -39,8 +39,8 @@ def test_mt5_connector_waits_for_terminal_and_restarts() -> None:
 
     assert connector["depends_on"]["mt5-terminal"]["condition"] == "service_healthy"
     assert connector["restart"] == "unless-stopped"
-    assert connector["environment"]["MARKETSTREAM_MT5__TERMINAL_HOST"] == "mt5-terminal"
-    assert connector["environment"]["MARKETSTREAM_MT5__TERMINAL_PORT"] == 18812
+    assert connector["environment"]["TENSORIALPHA_MT5__TERMINAL_HOST"] == "mt5-terminal"
+    assert connector["environment"]["TENSORIALPHA_MT5__TERMINAL_PORT"] == 18812
 
 
 def test_base_compose_publishes_no_wildcard_host_ports() -> None:
