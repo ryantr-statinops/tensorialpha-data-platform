@@ -6,13 +6,13 @@ from pathlib import Path
 
 import pytest
 
-from marketstream.processing.mt5_processor import Mt5EventProcessor
-from marketstream.storage.bronze import (
+from tensorialpha.processing.mt5_processor import Mt5EventProcessor
+from tensorialpha.storage.bronze import (
     MT5_PARTITION_COLUMNS,
     BronzeParquetReader,
     BronzeParquetWriter,
 )
-from marketstream.storage.timescale import (
+from tensorialpha.storage.timescale import (
     UPSERT_MT5_BAR_SQL,
     UPSERT_MT5_TICK_SQL,
     TimescaleWriter,

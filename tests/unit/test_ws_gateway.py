@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from marketstream.distribution.ws_gateway import (
+from tensorialpha.distribution.ws_gateway import (
     DeltaBroadcaster,
     Mt5GatewayConsumer,
     create_ws_router,

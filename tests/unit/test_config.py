@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from marketstream.config import Mt5Config, Settings, load_settings
-from marketstream.contracts.mt5 import Timeframe
+from tensorialpha.config import Mt5Config, Settings, load_settings
+from tensorialpha.contracts.mt5 import Timeframe
 
 
 def test_load_settings_defaults() -> None:

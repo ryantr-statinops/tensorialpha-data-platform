@@ -5,14 +5,14 @@ import importlib
 import pytest
 
 SUBPACKAGES = [
-    "marketstream",
-    "marketstream.config",
-    "marketstream.contracts",
-    "marketstream.ingestion",
-    "marketstream.transport",
-    "marketstream.processing",
-    "marketstream.storage",
-    "marketstream.observability",
+    "tensorialpha",
+    "tensorialpha.config",
+    "tensorialpha.contracts",
+    "tensorialpha.ingestion",
+    "tensorialpha.transport",
+    "tensorialpha.processing",
+    "tensorialpha.storage",
+    "tensorialpha.observability",
 ]
 
 

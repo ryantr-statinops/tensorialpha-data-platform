@@ -14,17 +14,17 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from marketstream.config import Settings
-from marketstream.contracts.mt5 import Timeframe
-from marketstream.distribution.main import create_app
-from marketstream.distribution.ws_gateway import DeltaBroadcaster, Mt5GatewayConsumer
-from marketstream.ingestion.mt5_client import RawBar, RawTick
-from marketstream.ingestion.mt5_main import create_pollers
-from marketstream.ingestion.mt5_publisher import envelope_for_contract
-from marketstream.ingestion.mt5_replay import ReplayMt5Client
-from marketstream.processing.mt5_normalizer import NormalizedMt5Bar, NormalizedMt5Tick
-from marketstream.processing.mt5_processor import Mt5EventProcessor
-from marketstream.storage.bronze import (
+from tensorialpha.config import Settings
+from tensorialpha.contracts.mt5 import Timeframe
+from tensorialpha.distribution.main import create_app
+from tensorialpha.distribution.ws_gateway import DeltaBroadcaster, Mt5GatewayConsumer
+from tensorialpha.ingestion.mt5_client import RawBar, RawTick
+from tensorialpha.ingestion.mt5_main import create_pollers
+from tensorialpha.ingestion.mt5_publisher import envelope_for_contract
+from tensorialpha.ingestion.mt5_replay import ReplayMt5Client
+from tensorialpha.processing.mt5_normalizer import NormalizedMt5Bar, NormalizedMt5Tick
+from tensorialpha.processing.mt5_processor import Mt5EventProcessor
+from tensorialpha.storage.bronze import (
     MT5_PARTITION_COLUMNS,
     BronzeParquetReader,
     BronzeParquetWriter,

@@ -6,9 +6,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from marketstream.contracts.mt5 import Timeframe
-from marketstream.ingestion.mt5_client import RawBar, RawTick
-from marketstream.jobs.backfill_mt5 import (
+from tensorialpha.contracts.mt5 import Timeframe
+from tensorialpha.ingestion.mt5_client import RawBar, RawTick
+from tensorialpha.jobs.backfill_mt5 import (
     backfill_mt5_bars,
     backfill_mt5_ticks,
     expected_bar_open_times_ms,

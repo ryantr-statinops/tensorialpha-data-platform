@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from marketstream.distribution.main import create_app
-from marketstream.distribution.ws_gateway import DeltaBroadcaster
-from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
+from tensorialpha.distribution.main import create_app
+from tensorialpha.distribution.ws_gateway import DeltaBroadcaster
+from tensorialpha.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
 
 _INGESTED = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
 

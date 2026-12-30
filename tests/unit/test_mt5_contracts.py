@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from marketstream.contracts.mt5 import (
+from tensorialpha.contracts.mt5 import (
     BarContract,
     SymbolSpec,
     TickContract,

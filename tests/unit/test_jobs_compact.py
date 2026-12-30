@@ -6,8 +6,8 @@ from pathlib import Path
 import pyarrow.parquet as pq
 import pytest
 
-from marketstream.jobs.compact import compact_bronze_day
-from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
+from tensorialpha.jobs.compact import compact_bronze_day
+from tensorialpha.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
 
 
 def _sample_envelope(event_id: str, event_time_ms: int) -> dict:

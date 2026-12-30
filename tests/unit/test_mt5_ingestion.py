@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import pytest
 from prometheus_client import CollectorRegistry
 
-from marketstream.config import Mt5Config
-from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
-from marketstream.ingestion.mt5_bar_poller import Mt5BarPoller
-from marketstream.ingestion.mt5_client import (
+from tensorialpha.config import Mt5Config
+from tensorialpha.contracts.mt5 import BarContract, TickContract, Timeframe
+from tensorialpha.ingestion.mt5_bar_poller import Mt5BarPoller
+from tensorialpha.ingestion.mt5_client import (
     Mt5Client,
     Mt5ConnectionError,
     Mt5Error,
@@ -21,24 +21,24 @@ from marketstream.ingestion.mt5_client import (
     RawSymbolInfo,
     RawTick,
 )
-from marketstream.ingestion.mt5_main import Mt5Connector
-from marketstream.ingestion.mt5_mapper import (
+from tensorialpha.ingestion.mt5_main import Mt5Connector
+from tensorialpha.ingestion.mt5_mapper import (
     broker_time_to_utc_ms,
     decimal_from,
     map_bar,
     map_tick,
 )
-from marketstream.ingestion.mt5_publisher import Mt5EnvelopePublisher, envelope_for_contract
-from marketstream.ingestion.mt5_replay import ReplayMt5Client
-from marketstream.ingestion.mt5_rpc_client import Mt5RpcClient
-from marketstream.ingestion.mt5_symbols import (
+from tensorialpha.ingestion.mt5_publisher import Mt5EnvelopePublisher, envelope_for_contract
+from tensorialpha.ingestion.mt5_replay import ReplayMt5Client
+from tensorialpha.ingestion.mt5_rpc_client import Mt5RpcClient
+from tensorialpha.ingestion.mt5_symbols import (
     discover_symbol_specs,
     raw_symbol_info_to_spec,
     sync_configured_symbols,
     validate_configured_symbols,
 )
-from marketstream.ingestion.mt5_tick_poller import Mt5TickPoller
-from marketstream.observability.metrics import MarketStreamMetrics
+from tensorialpha.ingestion.mt5_tick_poller import Mt5TickPoller
+from tensorialpha.observability.metrics import MarketStreamMetrics
 
 
 def make_raw_tick(

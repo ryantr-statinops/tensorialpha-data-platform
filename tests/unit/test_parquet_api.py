@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from marketstream.distribution.main import create_app
-from marketstream.storage.bronze import BronzeParquetWriter
+from tensorialpha.distribution.main import create_app
+from tensorialpha.storage.bronze import BronzeParquetWriter
 
 
 @pytest.mark.unit

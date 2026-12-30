@@ -5,9 +5,9 @@ from decimal import Decimal
 
 import pytest
 
-from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
-from marketstream.processing.mt5_normalizer import normalize_mt5_bar, normalize_mt5_tick
-from marketstream.storage.timescale import (
+from tensorialpha.contracts.mt5 import BarContract, TickContract, Timeframe
+from tensorialpha.processing.mt5_normalizer import normalize_mt5_bar, normalize_mt5_tick
+from tensorialpha.storage.timescale import (
     UPSERT_MT5_BAR_SQL,
     UPSERT_MT5_TICK_SQL,
     TimescaleWriter,

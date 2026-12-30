@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "marketstream"
+name = "tensorialpha-platform"
 version = "0.1.0"
 description = "Realtime MetaTrader 5 Market Data Engineering Platform (local-host, TensoriAlpha)"
 readme = "README.md"
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-marketstream-jobs = "marketstream.jobs.cli:main"
+tensorialpha-jobs = "tensorialpha.jobs.cli:main"
 
 [project.optional-dependencies]
 dev = [

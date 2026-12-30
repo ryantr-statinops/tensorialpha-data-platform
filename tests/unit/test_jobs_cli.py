@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from marketstream.jobs.cli import build_parser, main
-from marketstream.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
+from tensorialpha.jobs.cli import build_parser, main
+from tensorialpha.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
 
 
 def _write_bronze(bronze_dir: Path) -> None:

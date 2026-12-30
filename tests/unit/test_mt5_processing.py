@@ -5,14 +5,14 @@ from decimal import Decimal
 
 import pytest
 
-from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
-from marketstream.processing.mt5_normalizer import (
+from tensorialpha.contracts.mt5 import BarContract, TickContract, Timeframe
+from tensorialpha.processing.mt5_normalizer import (
     NormalizedMt5Bar,
     NormalizedMt5Tick,
     normalize_mt5_bar,
     normalize_mt5_tick,
 )
-from marketstream.processing.mt5_processor import Mt5EventProcessor
+from tensorialpha.processing.mt5_processor import Mt5EventProcessor
 
 
 def _tick() -> TickContract:

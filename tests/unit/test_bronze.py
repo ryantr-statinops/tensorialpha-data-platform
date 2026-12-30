@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from marketstream.storage.bronze import (
+from tensorialpha.storage.bronze import (
     MT5_PARTITION_COLUMNS,
     BronzeParquetReader,
     BronzeParquetWriter,

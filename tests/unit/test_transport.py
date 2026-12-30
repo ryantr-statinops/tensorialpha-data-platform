@@ -2,9 +2,9 @@
 
 import pytest
 
-from marketstream.config import Mt5Config
-from marketstream.transport.producer import RedpandaProducer
-from marketstream.transport.topics import mt5_topics_for_symbols, resolve_mt5_topic
+from tensorialpha.config import Mt5Config
+from tensorialpha.transport.producer import RedpandaProducer
+from tensorialpha.transport.topics import mt5_topics_for_symbols, resolve_mt5_topic
 
 
 @pytest.mark.unit

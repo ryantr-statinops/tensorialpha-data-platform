@@ -8,21 +8,21 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from marketstream.config import Settings
-from marketstream.contracts.mt5 import BarContract, TickContract, Timeframe
-from marketstream.distribution.main import create_app
-from marketstream.distribution.mt5_queries import (
+from tensorialpha.config import Settings
+from tensorialpha.contracts.mt5 import BarContract, TickContract, Timeframe
+from tensorialpha.distribution.main import create_app
+from tensorialpha.distribution.mt5_queries import (
     LATEST_TICK_SQL,
     TimescaleMt5Repository,
     build_bar_history_query,
 )
-from marketstream.distribution.schemas import (
+from tensorialpha.distribution.schemas import (
     Mt5BarOut,
     Mt5TickOut,
     SymbolsResponse,
     SymbolSummary,
 )
-from marketstream.processing.mt5_normalizer import normalize_mt5_bar, normalize_mt5_tick
+from tensorialpha.processing.mt5_normalizer import normalize_mt5_bar, normalize_mt5_tick
 
 
 def _contract_tick() -> TickContract:

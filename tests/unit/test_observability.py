@@ -4,8 +4,8 @@ import json
 
 from prometheus_client import CollectorRegistry
 
-from marketstream.observability.logging import configure_logging, get_logger
-from marketstream.observability.metrics import MarketStreamMetrics
+from tensorialpha.observability.logging import configure_logging, get_logger
+from tensorialpha.observability.metrics import MarketStreamMetrics
 
 
 def test_structlog_outputs_json_with_service_context(capsys) -> None:
