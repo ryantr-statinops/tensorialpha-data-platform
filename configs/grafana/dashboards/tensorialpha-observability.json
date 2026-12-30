@@ -1,6 +1,6 @@
 {
-  "title": "MarketStream Pipeline Observability",
-  "uid": "marketstream-observability",
+  "title": "TensoriAlpha Pipeline Observability",
+  "uid": "tensorialpha-observability",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "5s",

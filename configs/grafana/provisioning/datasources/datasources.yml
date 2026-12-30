@@ -11,10 +11,10 @@ datasources:
     type: postgres
     access: proxy
     url: timescaledb:5432
-    user: marketstream
+    user: tensorialpha
     secureJsonData:
-      password: marketstream
+      password: tensorialpha
     jsonData:
-      database: marketstream
+      database: tensorialpha
       sslmode: disable
       timescaledb: true

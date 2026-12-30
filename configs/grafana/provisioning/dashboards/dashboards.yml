@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: MarketStream Dashboards
+  - name: TensoriAlpha Dashboards
     orgId: 1
-    folder: MarketStream
+    folder: TensoriAlpha
     type: file
     disableDeletion: false
     editable: true

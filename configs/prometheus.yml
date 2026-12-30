@@ -2,10 +2,10 @@ global:
   scrape_interval: 5s
 
 scrape_configs:
-  - job_name: "marketstream-mt5-connector"
+  - job_name: "tensorialpha-mt5-connector"
     static_configs:
       - targets: ["mt5-connector:8002"]
 
-  - job_name: "marketstream-processor"
+  - job_name: "tensorialpha-processor"
     static_configs:
       - targets: ["processor:8001"]
