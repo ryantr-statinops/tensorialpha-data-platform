@@ -11,4 +11,4 @@ COPY configs ./configs
 RUN uv sync --no-dev \
     && VIRTUAL_ENV=/app/.venv uv pip install mt5linux
 
-CMD ["uv", "run", "python", "-m", "marketstream.ingestion.mt5_main"]
+CMD ["uv", "run", "python", "-m", "tensorialpha.ingestion.mt5_main"]

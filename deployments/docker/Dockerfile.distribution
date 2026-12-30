@@ -10,4 +10,4 @@ COPY configs ./configs
 
 RUN uv sync --no-dev
 
-CMD ["uv", "run", "python", "-m", "marketstream.distribution.main"]
+CMD ["uv", "run", "python", "-m", "tensorialpha.distribution.main"]

@@ -1,8 +1,8 @@
-# MT5 Wine terminal for local-host MarketStream deployments.
+# MT5 Wine terminal for local-host TensoriAlpha Platform deployments.
 #
 # Based on the upstream mt5linux image, which bundles Wine, the MetaTrader 5
 # terminal, the mt5server.exe RPyC bridge (port 18812) and a noVNC UI.
-# MarketStream only adds a thin wrapper entrypoint: sane RPC defaults,
+# TensoriAlpha only adds a thin wrapper entrypoint: sane RPC defaults,
 # credential presence checks, and delegation to the upstream entrypoint.
 #
 # Override the base tag with:
@@ -11,7 +11,7 @@
 ARG MT5LINUX_IMAGE_TAG=latest-slim
 FROM lprett/mt5linux:${MT5LINUX_IMAGE_TAG}
 
-LABEL org.opencontainers.image.title="marketstream-mt5-terminal" \
+LABEL org.opencontainers.image.title="tensorialpha-mt5-terminal" \
       org.opencontainers.image.description="Local-host MetaTrader 5 Wine terminal (mt5linux RPC bridge, noVNC login)"
 
 COPY deployments/docker/mt5-terminal-entrypoint.sh /usr/local/bin/mt5-terminal-entrypoint.sh

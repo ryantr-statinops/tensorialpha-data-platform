@@ -1,9 +1,9 @@
 #!/bin/sh
-# MarketStream wrapper entrypoint for the mt5-terminal (Wine) container.
+# TensoriAlpha Platform wrapper entrypoint for the mt5-terminal (Wine) container.
 #
 # The upstream mt5linux image already provides Wine, the MetaTrader 5
 # terminal, the mt5server.exe RPC bridge (port 18812) and a VNC/noVNC UI.
-# This wrapper only applies MarketStream defaults and validates local-only
+# This wrapper only applies TensoriAlpha defaults and validates local-only
 # credentials before delegating to the upstream entrypoint. Credentials are
 # read from the host .env file by Docker Compose and are never baked into
 # the image.
