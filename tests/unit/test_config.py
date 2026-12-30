@@ -147,3 +147,23 @@ def test_mt5_config_rpc_aliases_match_terminal_host_and_port() -> None:
 
     assert config.rpc_host == "mt5-terminal"
     assert config.rpc_port == 18812
+
+
+@pytest.mark.unit
+def test_env_overrides_yaml_settings(
+    example_config_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(
+        "TENSORIALPHA_STORAGE__TIMESCALEDB_DSN",
+        "postgresql://tensorialpha:tensorialpha@timescaledb:5432/tensorialpha",
+    )
+    monkeypatch.setenv("TENSORIALPHA_REDPANDA__BOOTSTRAP_SERVERS", "redpanda:9092")
+
+    settings = load_settings(example_config_path)
+
+    assert (
+        settings.storage.timescaledb_dsn
+        == "postgresql://tensorialpha:tensorialpha@timescaledb:5432/tensorialpha"
+    )
+    assert settings.redpanda.bootstrap_servers == "redpanda:9092"
+    assert settings.storage.bronze_dir == Path("data/bronze")
