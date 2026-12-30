@@ -1,6 +1,6 @@
-# MarketStream Documentation Hub
+# TensoriAlpha Platform Documentation Hub
 
-Chào mừng đến với tài liệu kỹ thuật của **MarketStream** — nền tảng thu thập, xử lý dòng và lưu trữ Medallion cho dữ liệu thị trường **MetaTrader 5** (tick & OHLC bar đa symbol) chạy hoàn toàn trên máy Linux local, trong hệ sinh thái **TensoriAlpha**.
+Chào mừng đến với tài liệu kỹ thuật của **TensoriAlpha Platform (`tensorialpha-platform`)** — nền tảng thu thập, xử lý dòng và lưu trữ Medallion cho dữ liệu thị trường **MetaTrader 5** (tick & OHLC bar đa symbol) chạy hoàn toàn trên máy Linux local, trong hệ sinh thái **TensoriAlpha**.
 
 > **Vận hành hiện hành:** nguồn dữ liệu đầu tiên là terminal **MT5 trong container Wine** (`mt5-terminal`), dữ liệu qua Redpanda vào TimescaleDB và phục vụ frontend qua BFF. Era MVP Binance Spot (`BTCUSDT`) đã kết thúc — xem [ADR-0007](plan/adr/0007-mt5-first-data-source.md) và ghi chú lịch sử trong từng nhánh tài liệu.
 

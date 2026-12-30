@@ -121,7 +121,7 @@ Trạng thái gateway và kết nối TimescaleDB. Endpoint luôn trả `200`; `
 ```json
 {
   "status": "ok",
-  "service": "marketstream-distribution",
+  "service": "tensorialpha-distribution",
   "broker": "mt5",
   "symbols": ["XAUUSD", "EURUSD"],
   "timeframes": ["M1", "M5", "M15", "H1"],

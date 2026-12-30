@@ -1,6 +1,6 @@
 # Specifications (`docs/specs/`)
 
-Tài liệu đặc tả kỹ thuật của **MarketStream** — mô tả phạm vi, kiến trúc hệ thống, mô hình dữ liệu, các hợp đồng (contracts) và API.
+Tài liệu đặc tả kỹ thuật của **TensoriAlpha Platform** — mô tả phạm vi, kiến trúc hệ thống, mô hình dữ liệu, các hợp đồng (contracts) và API.
 
 ## Đặc tả hiện hành (MT5-first, Phase 1–9)
 

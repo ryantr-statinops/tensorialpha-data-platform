@@ -14,7 +14,7 @@
 
 ## 1. Nguyên tắc thiết kế
 
-Bốn nguyên tắc định hình mọi quyết định kiến trúc của MarketStream thời MT5-first:
+Bốn nguyên tắc định hình mọi quyết định kiến trúc của TensoriAlpha Platform thời MT5-first:
 
 | Nguyên tắc | Ý nghĩa thực thi |
 |---|---|
@@ -29,7 +29,7 @@ Các quyết định cụ thể (Wine terminal, poller thay WebSocket, bỏ L2 O
 
 ## 2. Sơ đồ component
 
-Sơ đồ dưới là **kiến trúc vật lý** trong một máy host Linux duy nhất; mọi service giao tiếp qua Docker network nội bộ `marketstream` (mặc định của Compose).
+Sơ đồ dưới là **kiến trúc vật lý** trong một máy host Linux duy nhất; mọi service giao tiếp qua Docker network nội bộ mặc định của Compose (`tensorialpha-platform_default`).
 
 ```mermaid
 flowchart LR
@@ -89,7 +89,7 @@ flowchart LR
 
 **Ghi chú vòng đời:**
 
-- `mt5-terminal` là image upstream [`lprett/mt5linux`](https://github.com/lucas-campagna/mt5linux) + wrapper entrypoint của MarketStream; Wine prefix bền vững qua volume `mt5_wine_prefix` (giữ trạng thái đăng nhập qua restart).
+- `mt5-terminal` là image upstream [`lprett/mt5linux`](https://github.com/lucas-campagna/mt5linux) + wrapper entrypoint của TensoriAlpha; Wine prefix bền vững qua volume `mt5_wine_prefix` (giữ trạng thái đăng nhập qua restart).
 - `mt5-connector` **chờ** `mt5-terminal` đạt `service_healthy` (healthcheck TCP tới `:18812`) mới khởi động, và `restart: unless-stopped` để tự thử lại trong lúc chưa đăng nhập broker.
 - Trình duyệt **chỉ** nói chuyện với `frontend-proxy` (profile `frontend`); mọi service khác không publish cổng ra host trong compose mặc định.
 

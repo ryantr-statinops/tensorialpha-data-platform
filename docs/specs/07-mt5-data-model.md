@@ -33,7 +33,7 @@ flowchart LR
 
 ## 2. Data contracts
 
-Ba contract Pydantic v2 dưới đây là cửa chất lượng duy nhất của pipeline — mọi envelope phải validate trước khi ghi Bronze/Silver/Gold. Nguồn chân lý: [`src/marketstream/contracts/mt5.py`](../../src/marketstream/contracts/mt5.py).
+Ba contract Pydantic v2 dưới đây là cửa chất lượng duy nhất của pipeline — mọi envelope phải validate trước khi ghi Bronze/Silver/Gold. Nguồn chân lý: [`src/tensorialpha/contracts/mt5.py`](../../src/tensorialpha/contracts/mt5.py).
 
 ### 2.1. `TickContract` — báo giá bid/ask
 
@@ -46,7 +46,7 @@ Ba contract Pydantic v2 dưới đây là cửa chất lượng duy nhất của
 | `last` | `Decimal` | `>= 0`, default `0` | Giá giao dịch cuối (nếu broker có) |
 | `volume` | `Decimal` | `>= 0`, default `0` | Khối lượng tại tick |
 | `flags` | `int` | `>= 0`, default `0` | Bit flags của MT5 (`TICK_FLAG_BID/ASK/LAST/VOLUME`) |
-| `received_at_utc` | `datetime` | bắt buộc timezone-aware, convert về UTC | Thời điểm MarketStream nhận |
+| `received_at_utc` | `datetime` | bắt buộc timezone-aware, convert về UTC | Thời điểm hệ thống nhận |
 
 Derived properties: `event_time_utc` (từ `time_msc`), `spread = ask − bid`. Normalized Silver thêm `mid = (bid+ask)/2`.
 
@@ -90,7 +90,7 @@ Derived: `open_time_utc`, `close_time_utc`, `price_range`. Mapper tự tính `cl
 
 ### 3.1. Envelope chuẩn trên Redpanda
 
-Mọi event trên topic đều là JSON envelope thống nhất (xây bởi [`ingestion/mt5_publisher.envelope_for_contract`](../../src/marketstream/ingestion/mt5_publisher.py)):
+Mọi event trên topic đều là JSON envelope thống nhất (xây bởi [`ingestion/mt5_publisher.envelope_for_contract`](../../src/tensorialpha/ingestion/mt5_publisher.py)):
 
 ```json
 {
@@ -170,7 +170,7 @@ erDiagram
 
 ### 3.3. DDL TimescaleDB
 
-Nguồn chân lý: [`src/marketstream/storage/schema.sql`](../../src/marketstream/storage/schema.sql) — `ensure_schema()` chạy toàn bộ file khi processor khởi động.
+Nguồn chân lý: [`src/tensorialpha/storage/schema.sql`](../../src/tensorialpha/storage/schema.sql) — `ensure_schema()` chạy toàn bộ file khi processor khởi động.
 
 ```sql
 -- SILVER: tick_silver
