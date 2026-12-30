@@ -1,8 +1,8 @@
-# tensorialpha-data-platform (MarketStream)
+# tensorialpha-platform
 
-**`tensorialpha-data-platform`** (core engine: **MarketStream**) is the local-first, event-driven real-time market-data platform of the **[TensoriAlpha](https://github.com/ryantr-statinops/tensorialpha-docs)** ecosystem. The primary data source is **MetaTrader 5** (broker terminal running locally on Linux via Wine), streaming ticks and OHLC bars for configured symbols (default: `XAUUSD`, `EURUSD`) through **Redpanda**, validated with **Pydantic v2** contracts, and stored in a **Medallion** layout (**Bronze** Parquet → **TimescaleDB** Silver/Gold). A thin **BFF gateway** serves REST history and WebSocket deltas to the separate TensoriAlpha frontend.
+**`tensorialpha-platform`** (Python package: `tensorialpha`) is the local-first, event-driven real-time market-data platform of the **[TensoriAlpha](https://github.com/ryantr-statinops/tensorialpha-docs)** ecosystem. The primary data source is **MetaTrader 5** (broker terminal running locally on Linux via Wine), streaming ticks and OHLC bars for configured symbols (default: `XAUUSD`, `EURUSD`) through **Redpanda**, validated with **Pydantic v2** contracts, and stored in a **Medallion** layout (**Bronze** Parquet → **TimescaleDB** Silver/Gold). A thin **BFF gateway** serves REST history and WebSocket deltas to the separate TensoriAlpha frontend.
 
-> History: MarketStream started as a Binance Spot (`BTCUSDT`) MVP (Sprints 1–6, see `docs/plan/sprints/`). The MT5 pivot (Phases 1–9) replaced that pipeline; Binance ingestion, L2 order-book processing and the Streamlit dashboard were removed in Phase 9.
+> History: Originally started as MarketStream (Binance Spot `BTCUSDT` MVP, Sprints 1–6, see `docs/plan/sprints/`). The MT5 pivot (Phases 1–9) replaced that pipeline; Binance ingestion, L2 order-book processing and the Streamlit dashboard were removed in Phase 9.
 
 ---
 
@@ -76,8 +76,8 @@ curl "http://127.0.0.1:8080/api/v1/ticks/latest?symbol=XAUUSD"
 ```
 
 ```bash
-uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze
-uv run marketstream-jobs backfill-mt5 \
+uv run tensorialpha-jobs compact --date 2026-12-20 --bronze-dir data/bronze
+uv run tensorialpha-jobs backfill-mt5 \
   --symbol XAUUSD --stream bars --timeframe M5 \
   --start 2026-12-20T00:00:00+00:00 --end 2026-12-21T00:00:00+00:00
 ```

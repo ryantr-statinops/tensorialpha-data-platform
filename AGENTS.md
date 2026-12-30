@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Project Overview
-**`tensorialpha-data-platform`** (core Python package `marketstream`) is a local-first, event-driven real-time market-data platform within the **TensoriAlpha** ecosystem, with **MetaTrader 5 as the first data source** (local Linux host, Wine terminal container). It polls MT5 tick/bar streams for configured symbols (default `XAUUSD`, `EURUSD`) via the `mt5linux` RPC bridge, buffers events through **Redpanda** (topics `market.{symbol}.ticks` / `market.{symbol}.bars`), validates contracts with **Pydantic v2**, stores data in a **Medallion** layout (**Local Parquet** Bronze → **TimescaleDB** Silver/Gold: `tick_silver`, `candle_gold`), and serves a BFF REST/WebSocket gateway to the separate TensoriAlpha frontend. Observability via **Prometheus + Grafana**.
+**`tensorialpha-platform`** (Python package `tensorialpha`) is a local-first, event-driven real-time market-data platform within the **TensoriAlpha** ecosystem, with **MetaTrader 5 as the first data source** (local Linux host, Wine terminal container). It polls MT5 tick/bar streams for configured symbols (default `XAUUSD`, `EURUSD`) via the `mt5linux` RPC bridge, buffers events through **Redpanda** (topics `market.{symbol}.ticks` / `market.{symbol}.bars`), validates contracts with **Pydantic v2**, stores data in a **Medallion** layout (**Local Parquet** Bronze → **TimescaleDB** Silver/Gold: `tick_silver`, `candle_gold`), and serves a BFF REST/WebSocket gateway to the separate TensoriAlpha frontend. Observability via **Prometheus + Grafana**.
 
 > Current status: **MT5 Pivot Complete (Phases 1–9)**. The original Binance Spot MVP (Sprints 1–6, `BTCUSDT`, L2 order book, Streamlit dashboard) was fully removed in Phase 9; historical sprint/specs docs remain for reference. Current specs: `docs/specs/05-mt5-bff-api.md`; local runbook: `docs/dev/mt5-local-runbook.md`.
 
@@ -24,7 +24,7 @@
 - **Start Docker Stack:** `docker compose up -d --build`
 
 ## Coding Style & Mandatory DE Rules
-- **Layout:** `src`-layout under `src/marketstream/` (`contracts/`, `ingestion/`, `transport/`, `processing/`, `storage/`, `observability/`, `distribution/`, `jobs/`).
+- **Layout:** `src`-layout under `src/tensorialpha/` (`contracts/`, `ingestion/`, `transport/`, `processing/`, `storage/`, `observability/`, `distribution/`, `jobs/`).
 - **Financial Precision:** NEVER use `float` for prices, quantities, spreads, or volumes. Always use `decimal.Decimal` in Python and `NUMERIC(18, 8)` / `NUMERIC(24, 8)` in TimescaleDB.
 - **Timestamps:** Always store/process timestamps in UTC (`datetime` timezone-aware or epoch ms).
 - **Idempotency:** Silver/Gold writes must be idempotent (`ON CONFLICT DO NOTHING` / `DO UPDATE`). Bronze Parquet is strictly append-only.
