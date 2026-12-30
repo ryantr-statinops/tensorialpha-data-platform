@@ -104,7 +104,7 @@ class Mt5GatewayConsumer:
             self._consumer = AIOKafkaConsumer(
                 *self.topics,
                 bootstrap_servers=self.bootstrap_servers,
-                group_id="marketstream-distribution-mt5",
+                group_id="tensorialpha-distribution-mt5",
                 auto_offset_reset="latest",
                 enable_auto_commit=True,
             )

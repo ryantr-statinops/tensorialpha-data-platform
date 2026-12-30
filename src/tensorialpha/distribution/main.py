@@ -1,4 +1,4 @@
-"""Entrypoint for the MarketStream Thin-Server Distribution Gateway."""
+"""Entrypoint for the TensoriAlpha Thin-Server Distribution Gateway."""
 
 import asyncio
 import os
@@ -38,7 +38,7 @@ def create_app(
     active_repository = mt5_repository or TimescaleMt5Repository(
         active_settings.storage.timescaledb_dsn
     )
-    app = FastAPI(title="MarketStream Distribution Gateway", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="TensoriAlpha Distribution Gateway", version="0.1.0", lifespan=lifespan)
     app.include_router(create_parquet_router(bronze_dir))
     app.include_router(create_mt5_api_router(active_settings, active_repository))
     app.include_router(create_ws_router(active_broadcaster))
@@ -78,8 +78,8 @@ async def run_distribution(config_path: Path | None = None) -> None:
         lifespan=lifespan,
         settings=settings,
     )
-    host = os.getenv("MARKETSTREAM_DISTRIBUTION_HOST", "0.0.0.0")
-    port = int(os.getenv("MARKETSTREAM_DISTRIBUTION_PORT", "8080"))
+    host = os.getenv("TENSORIALPHA_DISTRIBUTION_HOST", "0.0.0.0")
+    port = int(os.getenv("TENSORIALPHA_DISTRIBUTION_PORT", "8080"))
     config = uvicorn.Config(app, host=host, port=port, log_level="info")
     logger.info("distribution_gateway_listening", host=host, port=port)
     server = uvicorn.Server(config)

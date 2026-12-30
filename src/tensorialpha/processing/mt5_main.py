@@ -1,4 +1,4 @@
-"""Entrypoint for the MarketStream MT5 processing service."""
+"""Entrypoint for the TensoriAlpha MT5 processing service."""
 
 import asyncio
 import json
@@ -47,7 +47,7 @@ async def run_mt5_processor(
     kafka_consumer = consumer or AIOKafkaConsumer(
         *topics,
         bootstrap_servers=settings.redpanda.bootstrap_servers,
-        group_id="marketstream-processor",
+        group_id="tensorialpha-processor",
         auto_offset_reset="earliest",
         enable_auto_commit=True,
     )

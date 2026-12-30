@@ -132,7 +132,7 @@ def create_mt5_api_router(
             overall_status = "degraded"
         return StatusResponse(
             status=overall_status,
-            service="marketstream-distribution",
+            service="tensorialpha-distribution",
             broker=broker,
             symbols=configured_symbols,
             timeframes=configured_timeframes,

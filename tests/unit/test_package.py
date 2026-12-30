@@ -1,4 +1,4 @@
-"""Smoke tests verifying all MarketStream subpackages import cleanly."""
+"""Smoke tests verifying all TensoriAlpha subpackages import cleanly."""
 
 import importlib
 

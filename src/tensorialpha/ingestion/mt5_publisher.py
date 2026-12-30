@@ -34,7 +34,7 @@ def envelope_for_contract(
     event_id: str | None = None,
     ingested_at_utc: datetime | None = None,
 ) -> dict[str, Any]:
-    """Build the standard MarketStream envelope for an MT5 contract."""
+    """Build the standard TensoriAlpha envelope for an MT5 contract."""
     ingested = ingested_at_utc or datetime.now(UTC)
     return {
         "event_id": event_id or str(uuid.uuid4()),

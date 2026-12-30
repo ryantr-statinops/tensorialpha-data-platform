@@ -1,6 +1,6 @@
 """Mt5Client adapter backed by the mt5linux RPC bridge (Wine terminal).
 
-``mt5linux`` is imported lazily so the rest of MarketStream (and CI on hosts
+``mt5linux`` is imported lazily so the rest of TensoriAlpha Platform (and CI on hosts
 without the Wine terminal) never requires it. Synchronous RPC calls are run
 in a worker thread to avoid blocking the event loop.
 """

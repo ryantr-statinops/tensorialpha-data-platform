@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for MarketStream."""
+"""Shared pytest fixtures for TensoriAlpha Platform."""
 
 from pathlib import Path
 

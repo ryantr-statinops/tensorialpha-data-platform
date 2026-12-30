@@ -1,4 +1,4 @@
-"""Unit tests for the MarketStream jobs CLI."""
+"""Unit tests for the TensoriAlpha jobs CLI."""
 
 import json
 from datetime import UTC, datetime

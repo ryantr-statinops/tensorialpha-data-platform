@@ -1,4 +1,4 @@
-"""Command-line entrypoints for MarketStream maintenance jobs."""
+"""Command-line entrypoints for TensoriAlpha maintenance jobs."""
 
 import argparse
 import asyncio
@@ -38,10 +38,10 @@ def _parse_utc_datetime(value: str) -> datetime:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the argument parser for ``marketstream-jobs``."""
+    """Build the argument parser for ``tensorialpha-jobs``."""
     parser = argparse.ArgumentParser(
-        prog="marketstream-jobs",
-        description="Run idempotent MarketStream batch maintenance jobs.",
+        prog="tensorialpha-jobs",
+        description="Run idempotent TensoriAlpha batch maintenance jobs.",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

@@ -437,7 +437,7 @@ def test_status_endpoint_reports_healthy_and_degraded_database(tmp_path: Path) -
     assert healthy.status_code == 200
     body = healthy.json()
     assert body["status"] == "ok"
-    assert body["service"] == "marketstream-distribution"
+    assert body["service"] == "tensorialpha-distribution"
     assert body["database"] == "ok"
     assert body["broker"] == "mt5"
     assert body["symbols"] == ["XAUUSD"]
