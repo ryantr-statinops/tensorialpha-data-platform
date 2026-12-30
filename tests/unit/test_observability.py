@@ -5,7 +5,7 @@ import json
 from prometheus_client import CollectorRegistry
 
 from tensorialpha.observability.logging import configure_logging, get_logger
-from tensorialpha.observability.metrics import MarketStreamMetrics
+from tensorialpha.observability.metrics import TensoriAlphaMetrics
 
 
 def test_structlog_outputs_json_with_service_context(capsys) -> None:
@@ -24,7 +24,7 @@ def test_structlog_outputs_json_with_service_context(capsys) -> None:
 
 def test_prometheus_metrics_increment_and_observe() -> None:
     registry = CollectorRegistry()
-    metrics = MarketStreamMetrics(registry=registry)
+    metrics = TensoriAlphaMetrics(registry=registry)
 
     metrics.events_ingested_total.labels("mt5-connector", "XAUUSD", "tick").inc(3)
     metrics.events_dropped_total.labels("processor", "XAUUSD", "schema_error").inc()

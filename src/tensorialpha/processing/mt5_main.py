@@ -10,7 +10,7 @@ from aiokafka import AIOKafkaConsumer
 
 from tensorialpha.config import Settings, load_settings
 from tensorialpha.observability.logging import configure_logging, get_logger
-from tensorialpha.observability.metrics import MarketStreamMetrics, start_metrics_server
+from tensorialpha.observability.metrics import TensoriAlphaMetrics, start_metrics_server
 from tensorialpha.processing.mt5_normalizer import NormalizedMt5Bar, NormalizedMt5Tick
 from tensorialpha.processing.mt5_processor import Mt5EventProcessor
 from tensorialpha.storage.bronze import MT5_PARTITION_COLUMNS, BronzeParquetWriter
@@ -32,7 +32,7 @@ async def run_mt5_processor(
     configure_logging("processor", settings.observability.log_level)
     logger = get_logger(__name__)
 
-    metrics = MarketStreamMetrics()
+    metrics = TensoriAlphaMetrics()
     start_metrics_server(settings.observability.metrics_port, metrics.registry)
 
     bronze = BronzeParquetWriter(

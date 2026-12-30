@@ -10,7 +10,7 @@ from tensorialpha.contracts.mt5 import (
     validate_mt5_event,
 )
 from tensorialpha.observability.logging import get_logger
-from tensorialpha.observability.metrics import MarketStreamMetrics
+from tensorialpha.observability.metrics import TensoriAlphaMetrics
 from tensorialpha.processing.mt5_normalizer import (
     NormalizedMt5Bar,
     NormalizedMt5Tick,
@@ -38,7 +38,7 @@ class Mt5EventProcessor:
         self,
         bronze: Mt5BronzeSink,
         timescale: Mt5TimescaleSink,
-        metrics: MarketStreamMetrics | None = None,
+        metrics: TensoriAlphaMetrics | None = None,
     ) -> None:
         self.bronze = bronze
         self.timescale = timescale

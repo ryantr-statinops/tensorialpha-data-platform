@@ -1,10 +1,10 @@
-"""Prometheus metrics registry and HTTP exporter for MarketStream."""
+"""Prometheus metrics registry and HTTP exporter for TensoriAlpha Platform."""
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, start_http_server
 
 
-class MarketStreamMetrics:
-    """Container for core MarketStream Prometheus metrics."""
+class TensoriAlphaMetrics:
+    """Container for core TensoriAlpha Prometheus metrics."""
 
     def __init__(self, registry: CollectorRegistry | None = None) -> None:
         self.registry = registry or CollectorRegistry()

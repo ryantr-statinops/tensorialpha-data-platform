@@ -13,7 +13,7 @@ from tensorialpha.ingestion.mt5_client import Mt5Client
 from tensorialpha.ingestion.mt5_rpc_client import Mt5RpcClient
 from tensorialpha.ingestion.mt5_tick_poller import Mt5TickPoller
 from tensorialpha.observability.logging import configure_logging, get_logger
-from tensorialpha.observability.metrics import MarketStreamMetrics, start_metrics_server
+from tensorialpha.observability.metrics import TensoriAlphaMetrics, start_metrics_server
 
 ContractHandler = Callable[[TickContract | BarContract], Awaitable[None]]
 
@@ -119,14 +119,14 @@ async def run_mt5_connector(
     *,
     client: Mt5Client | None = None,
     publisher: Any = None,
-    metrics: MarketStreamMetrics | None = None,
+    metrics: TensoriAlphaMetrics | None = None,
 ) -> None:
     """Wire settings, client, publisher, and pollers, then serve until signal."""
     settings = load_settings(config_path)
     configure_logging("mt5-connector", settings.observability.log_level)
     logger = get_logger(__name__)
 
-    active_metrics = metrics or MarketStreamMetrics()
+    active_metrics = metrics or TensoriAlphaMetrics()
     start_metrics_server(settings.observability.metrics_port, active_metrics.registry)
 
     active_client = client

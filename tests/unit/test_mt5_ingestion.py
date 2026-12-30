@@ -38,7 +38,7 @@ from tensorialpha.ingestion.mt5_symbols import (
     validate_configured_symbols,
 )
 from tensorialpha.ingestion.mt5_tick_poller import Mt5TickPoller
-from tensorialpha.observability.metrics import MarketStreamMetrics
+from tensorialpha.observability.metrics import TensoriAlphaMetrics
 
 
 def make_raw_tick(
@@ -710,7 +710,7 @@ def test_envelope_for_contract_is_jsonable_and_deterministic() -> None:
 @pytest.mark.unit
 async def test_pollers_record_mt5_metrics() -> None:
     registry = CollectorRegistry()
-    metrics = MarketStreamMetrics(registry=registry)
+    metrics = TensoriAlphaMetrics(registry=registry)
     client = FakeMt5Client(
         ticks_by_symbol={"XAUUSD": [make_raw_tick(1_000)]},
         bars_by_symbol_timeframe={("XAUUSD", Timeframe.M15): [make_raw_bar()]},
@@ -749,7 +749,7 @@ async def test_pollers_record_mt5_metrics() -> None:
 @pytest.mark.unit
 async def test_tick_poller_records_poll_errors() -> None:
     registry = CollectorRegistry()
-    metrics = MarketStreamMetrics(registry=registry)
+    metrics = TensoriAlphaMetrics(registry=registry)
     client = FlakyMt5Client(
         failures=1,
         ticks_by_symbol={"XAUUSD": [make_raw_tick(1_000)]},
