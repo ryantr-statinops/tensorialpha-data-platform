@@ -81,7 +81,7 @@ async def test_upsert_mt5_tick_is_idempotent_and_binds_decimals() -> None:
 
     assert len(conn.calls) == 2
     assert conn.calls[0][0] == UPSERT_MT5_TICK_SQL
-    assert "ON CONFLICT (broker, symbol, time_msc) DO NOTHING" in UPSERT_MT5_TICK_SQL
+    assert "ON CONFLICT (broker, symbol, time_msc, time_utc) DO NOTHING" in UPSERT_MT5_TICK_SQL
     params = conn.calls[0][1]
     assert params[0:5] == (
         "mt5",

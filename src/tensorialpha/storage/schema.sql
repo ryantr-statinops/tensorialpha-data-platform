@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS tick_silver (
     volume NUMERIC(18, 8) NOT NULL,
     flags INTEGER NOT NULL,
     ingested_at_utc TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (broker, symbol, time_msc)
+    PRIMARY KEY (broker, symbol, time_msc, time_utc)
 );
 
 SELECT create_hypertable('tick_silver', 'time_utc', if_not_exists => TRUE);

@@ -13,7 +13,7 @@ INSERT INTO tick_silver (
     mid, last, volume, flags, ingested_at_utc
 )
 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-ON CONFLICT (broker, symbol, time_msc) DO NOTHING;
+ON CONFLICT (broker, symbol, time_msc, time_utc) DO NOTHING;
 """
 
 UPSERT_MT5_BAR_SQL = """
