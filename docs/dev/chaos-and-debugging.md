@@ -44,12 +44,12 @@ Tài liệu mô tả các kịch bản **Chaos Engineering** để kiểm chứn
 - **Cách thực hiện:**
   - Xóa thử vài dòng bar trong `candle_gold`, rồi chạy:
     ```bash
-    uv run marketstream-jobs backfill-mt5 \
+    uv run tensorialpha-jobs backfill-mt5 \
       --symbol XAUUSD --stream bars --timeframe M5 \
       --start 2026-12-20T00:00:00+00:00 \
       --end 2026-12-21T00:00:00+00:00
     ```
-  - Chạy `uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze` hai lần liên tiếp.
+  - Chạy `uv run tensorialpha-jobs compact --date 2026-12-20 --bronze-dir data/bronze` hai lần liên tiếp.
 - **Kỳ vọng:**
   - Lần backfill đầu trả `repaired > 0`; chạy lại cùng khoảng trả `repaired == 0`.
   - Gap > 1000 bar được chia thành nhiều chunk request, không bỏ sót.

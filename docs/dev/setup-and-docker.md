@@ -106,20 +106,20 @@ docker compose logs -f mt5-terminal
 
 ## 5. Batch Jobs CLI
 
-Sau khi `uv sync --extra dev`, lệnh `marketstream-jobs` hỗ trợ các job idempotent:
+Sau khi `uv sync --extra dev`, lệnh `tensorialpha-jobs` hỗ trợ các job idempotent:
 
 ```bash
 # Gộp Parquet Bronze theo giờ thành 1 file ngày (UTC)
-uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze
+uv run tensorialpha-jobs compact --date 2026-12-20 --bronze-dir data/bronze
 
 # Backfill lịch sử MT5 (bars hoặc ticks) qua mt5linux RPC
-uv run marketstream-jobs backfill-mt5 \
+uv run tensorialpha-jobs backfill-mt5 \
   --symbol XAUUSD \
   --stream bars \
   --timeframe M5 \
   --start 2026-12-20T00:00:00+00:00 \
   --end 2026-12-20T02:00:00+00:00 \
-  --dsn postgresql://marketstream:marketstream@localhost:5432/marketstream
+  --dsn postgresql://tensorialpha:tensorialpha@localhost:5432/tensorialpha
 ```
 
 Có thể truyền `--config configs/settings.yaml` để lấy `bronze_dir` và `dsn` từ file cấu hình thay vì truyền cờ CLI. Với `backfill-mt5`, CLI dùng `settings.mt5` (`terminal_host/terminal_port/broker_timezone/symbols`) làm mặc định.

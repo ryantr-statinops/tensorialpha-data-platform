@@ -59,12 +59,12 @@ uv run pytest tests/integration/test_mt5_replay_e2e.py -q
 
 ```bash
 # Lấp khoảng trống lịch sử MT5 (bars hoặc ticks) từ terminal đang login
-uv run marketstream-jobs backfill-mt5 \
+uv run tensorialpha-jobs backfill-mt5 \
   --symbol XAUUSD --stream bars --timeframe M5 \
   --start 2026-12-20T00:00:00+00:00 --end 2026-12-21T00:00:00+00:00
 
 # Gộp Bronze Parquet MT5 theo ngày UTC (gom theo source/broker/symbol/stream)
-uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze
+uv run tensorialpha-jobs compact --date 2026-12-20 --bronze-dir data/bronze
 ```
 
 ## 5. Khắc phục sự cố thường gặp
@@ -74,6 +74,6 @@ uv run marketstream-jobs compact --date 2026-12-20 --bronze-dir data/bronze
 | `mt5-terminal` không bao giờ `healthy` | RPC server chưa lên; xem log khởi tạo Wine | `docker compose logs mt5-terminal`; build lại image: `docker compose build mt5-terminal` |
 | Connector restart liên tục, log `initialize failed` | Terminal chưa đăng nhập hoặc sai server | Đăng nhập lại qua noVNC; kiểm tra `MT5_SERVER` trong `.env` đúng tên server của broker |
 | Tick/bar không có dữ liệu mới | Sai symbol/timeframe trong `settings.mt5`, hoặc broker đóng cửa thị trường | Kiểm tra `configs/settings.yaml`; thử `backfill-mt5` để xác nhận terminal đọc được dữ liệu |
-| `/api/v1/status` trả `degraded` | TimescaleDB chưa sẵn sàng hoặc sai DSN | `docker compose ps timescaledb`; kiểm tra `MARKETSTREAM_STORAGE__TIMESCALEDB_DSN` |
+| `/api/v1/status` trả `degraded` | TimescaleDB chưa sẵn sàng hoặc sai DSN | `docker compose ps timescaledb`; kiểm tra `TENSORIALPHA_STORAGE__TIMESCALEDB_DSN` |
 | Frontend gọi API lỗi 404/502 | Proxy chưa trỏ đúng upstream, hoặc frontend dùng hostname nội bộ trong code trình duyệt | Frontend chỉ dùng path tương đối `/api/v1` và `/ws/stream`; kiểm tra `deployments/nginx/frontend.conf` |
-| Muốn reset trạng thái đăng nhập Wine | Prefix hỏng hoặc đổi tài khoản broker | `docker compose down` rồi xóa volume: `docker volume rm marketstream_mt5_wine_prefix` (mất lịch sử đăng nhập, không ảnh hưởng Bronze/TimescaleDB) |
+| Muốn reset trạng thái đăng nhập Wine | Prefix hỏng hoặc đổi tài khoản broker | `docker compose down` rồi xóa volume: `docker volume rm tensorialpha-platform_mt5_wine_prefix` (mất lịch sử đăng nhập, không ảnh hưởng Bronze/TimescaleDB) |

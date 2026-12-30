@@ -1,6 +1,6 @@
 # Execution Plan (`docs/plan/`)
 
-Kế hoạch triển khai **MarketStream** gồm hai giai đoạn: **6 Sprint MVP Binance Spot** (lịch sử, đã hoàn thành) và **9 Phase pivot MT5-first** (hoàn thành, hiện hành), kèm bộ hồ sơ Quyết định Kiến trúc (ADR).
+Kế hoạch triển khai **TensoriAlpha Platform** (khởi đầu với tên MarketStream) gồm hai giai đoạn: **6 Sprint MVP Binance Spot** (lịch sử, đã hoàn thành) và **9 Phase pivot MT5-first** (hoàn thành, hiện hành), kèm bộ hồ sơ Quyết định Kiến trúc (ADR).
 
 | Nhánh | Liên kết | Nội dung |
 |---|---|---|

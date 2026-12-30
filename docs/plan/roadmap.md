@@ -1,6 +1,6 @@
 # Lộ trình & Kế hoạch học tập cùng AI Agent
 
-Tài liệu này vạch ra lộ trình 5 Sprint triển khai **MarketStream** từ số 0 đến một Showcase hoàn chỉnh (cộng thêm Sprint 6 mở rộng sau MVP), cùng phương pháp tương tác để người học **làm chủ hoàn toàn kiến thức Data Engineering** khi đồng hành cùng AI Agent.
+Tài liệu này vạch ra lộ trình 5 Sprint triển khai **TensoriAlpha Platform** (tên ban đầu: MarketStream) từ số 0 đến một Showcase hoàn chỉnh (cộng thêm Sprint 6 mở rộng sau MVP), cùng phương pháp tương tác để người học **làm chủ hoàn toàn kiến thức Data Engineering** khi đồng hành cùng AI Agent.
 
 ---
 
@@ -73,7 +73,7 @@ Phần mềm đã sẵn sàng end-to-end; các việc tiếp theo **yêu cầu y
 |---|---|---|---|
 | **P0** | Xác thực live với broker thật: đăng nhập MT5 qua noVNC (`127.0.0.1:6081`), chạy toàn stack, kiểm tra tick XAUUSD/EURUSD chảy qua Redpanda → TimescaleDB → BFF | Người dùng (tài khoản broker) | Kiểm tra cuối cùng chưa làm được trong CI vì cần credentials thật; kịch bản theo `docs/dev/mt5-local-runbook.md` |
 | **P1** | Khởi tạo repo frontend TensoriAlpha, trỏ `FRONTEND_BUILD_CONTEXT` (mặc định `../tensorialpha-frontend`), xác nhận proxy `/api` + `/ws` hoạt động qua `127.0.0.1:3000` | Người dùng + repo mới | Compose hook đã sẵn sàng từ Phase 8 (profile `frontend`); đặc tả BFF: `docs/specs/05-mt5-bff-api.md` |
-| **P2** | Backfill lịch sử chuẩn bị dữ liệu cho frontend (90 ngày mặc định qua `history_lookback_days`) | Người dùng (terminal đã login) | `uv run marketstream-jobs backfill-mt5 …` |
+| **P2** | Backfill lịch sử chuẩn bị dữ liệu cho frontend (90 ngày mặc định qua `history_lookback_days`) | Người dùng (terminal đã login) | `uv run tensorialpha-jobs backfill-mt5 …` |
 | **P3+** | Hướng phát triển tiềm năng: multi-broker (cột `broker` đã sẵn trong mọi schema), SDK client cho frontend (thay gọi REST trực tiếp), Flowforge batch orchestration (jobs đã tách layer từ Sprint 6) | Cộng đồng/dự án | Mỗi hướng nên có ADR riêng khi bắt đầu |
 
 > Nguyên tắc tiếp theo khi thêm tính năng: giữ đúng 4 nguyên tắc thiết kế (local-first, replay-first, idempotent, loopback-only) — xem [06 · Kiến trúc](../specs/06-mt5-system-architecture.md#1-nguyên-tắc-thiết-kế).

@@ -1,6 +1,6 @@
 # Developer Guide (`docs/dev/`)
 
-Tài liệu hướng dẫn dành cho lập trình viên và AI Agent khi phát triển, kiểm thử và vận hành **MarketStream**.
+Tài liệu hướng dẫn dành cho lập trình viên và AI Agent khi phát triển, kiểm thử và vận hành **TensoriAlpha Platform (`tensorialpha-platform`)**.
 
 | Tài liệu | Nội dung chính |
 |---|---|
